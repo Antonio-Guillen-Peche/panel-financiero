@@ -1,4 +1,4 @@
-import React,{useState,useEffect,useId,useCallback} from 'react'
+import React,{useState,useEffect,useId,useRef} from 'react'
 import * as E from './engine.js'
 import { parseSheet, parsePdfs } from './pdfImport.js'
 const {eur,eur0,num,pct,safe,varPct,MESES,statementsFor,availablePeriods,prevYearStatements,prevMonthStatements,buildSerie,computeRatios,fmtRatio,diagnose,narrative,forecastDefaults,runForecast,valuation,exampleCompanies}=E
@@ -373,8 +373,28 @@ function Valoracion({ctx}){
   return <><PageHead title="Valoración de empresa"/>{ctx.companies.length?<PeriodControls ctx={ctx}/>:null}{guard(ctx,st,body)}</>;
 }
 
+async function makePdf(ref,setBusy){
+  if(!ref.current)return;
+  const root=document.documentElement;const prev=root.getAttribute('data-theme');
+  try{
+    setBusy(true);
+    root.setAttribute('data-theme','blanco');           // informe siempre en claro
+    await new Promise(r=>setTimeout(r,90));
+    const html2pdf=(await import('html2pdf.js')).default;
+    await html2pdf().set({
+      margin:[8,8,10,8], filename:'Informe financiero.pdf',
+      image:{type:'jpeg',quality:0.96},
+      html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',windowWidth:900},
+      jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},
+      pagebreak:{mode:['css','legacy']}
+    }).from(ref.current).save();
+  }catch(e){alert('No he podido generar el PDF: '+e.message);}
+  finally{root.setAttribute('data-theme',prev||'auto');setBusy(false);}
+}
 function Informe({ctx}){
   const st=useStatements(ctx);
+  const repRef=useRef(null);
+  const [busy,setBusy]=useState(false);
   const body=()=>{
     const {ui,companies}=ctx;const m=ui.month,y=ui.year,b=st.b,p=st.p;
     const prevY=prevYearStatements(companies,ui.company,y,m);
@@ -387,8 +407,8 @@ function Informe({ctx}){
     const Rp=(label,f,cls)=>({label,cur:f(p),prev:pp?f(pp):null,cls});
     const Sec=({no,title,children})=><div className="r-sec"><div className="sh"><span className="no">{no}</span><h3>{title}</h3></div>{children}</div>;
     return <>
-      <div className="controls"><button className="btn" onClick={()=>window.print()}><Icon k="informe"/><span>Descargar PDF</span></button></div>
-      <div className="report">
+      <div className="controls"><button className="btn" disabled={busy} onClick={()=>makePdf(repRef,setBusy)}><Icon k="informe"/><span>{busy?'Generando PDF…':'Descargar PDF'}</span></button></div>
+      <div className="report" ref={repRef}>
         <div className="r-cover"><div className="ey">Informe de análisis y diagnóstico</div><h2>Análisis económico-financiero</h2>
           <div className="sub">{comp} · {MESES[m-1]} {y}</div>
           <div className="meta"><div><b>Sociedad</b>{comp}</div><div><b>Periodo</b>{MESES[m-1]} {y}</div><div><b>Elaborado por</b>Antonio Guillén Peche</div><div><b>Fecha</b>{new Date().toLocaleDateString('es-ES')}</div></div></div>
