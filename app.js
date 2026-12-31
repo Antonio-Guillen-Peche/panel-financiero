@@ -298,53 +298,91 @@ function valuation(st,month,params){
           methods:[['DCF',eqDCF],['EV/EBITDA',eqEbitda],['EV/Ventas',eqVentas],['PER',perEq]]};
 }
 
+/* ----------------------------- Iconos SVG ------------------------------- */
+const IC={
+ dashboard:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',
+ grupo:'<path d="M3 21h18"/><path d="M6 21V5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v16"/><path d="M9 8h1M14 8h1M9 12h1M14 12h1M9 16h1M14 16h1"/>',
+ ratios:'<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M21 20H3"/>',
+ diagnostico:'<path d="M22 12h-4l-3 8L9 4l-3 8H2"/>',
+ balance:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/>',
+ pyg:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 12h6M9 16h4"/>',
+ fmnof:'<path d="M12 2 2 7l10 5 10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>',
+ cashflow:'<path d="M23 6l-9.5 9.5-5-5L1 18"/><path d="M17 6h6v6"/>',
+ tesoreria:'<path d="M20 12V7H6a2 2 0 0 1 0-4h12v4"/><path d="M4 5v14a2 2 0 0 0 2 2h14v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/>',
+ prevision:'<path d="M23 6l-9.5 9.5-5-5L1 18"/><path d="M17 6h6v6"/>',
+ valoracion:'<circle cx="12" cy="12" r="9"/><path d="M15 9.5a3.5 3.5 0 0 0-5 0M15 14.5a3.5 3.5 0 0 1-5 0M8 11h6M8 13h5"/>',
+ informe:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6M9 9h2"/>',
+ datos:'<path d="M12 4v11"/><path d="M8 8l4-4 4 4"/><path d="M20 16a4 4 0 0 0-1.8-7.4A6 6 0 0 0 6.3 9 4 4 0 0 0 5 16.8"/>',
+ documentos:'<path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
+};
+function icon(k){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]||IC.dashboard}</svg>`;}
+
 /* ----------------------------- Gráficos SVG ----------------------------- */
-function lineChart(points,{w=320,h=90,stroke='var(--accent)',fill=true,zero=false}={}){
-  if(!points.length)return el('div');
-  const xs=points.map((p,i)=>i), ys=points.map(p=>p);
-  let mn=Math.min(...ys,zero?0:Math.min(...ys)), mx=Math.max(...ys,0); if(mn===mx){mx=mn+1;}
-  const pad=8;
+function lineChart(points,{h=120,zero=true}={}){
+  if(!points.length)return el('div');const w=560,pad=10,top=12,bot=22;
+  let mn=Math.min(...points,zero?0:Math.min(...points)),mx=Math.max(...points,0);if(mn===mx)mx=mn+1;
   const X=i=>pad+(w-2*pad)*(i/Math.max(1,points.length-1));
-  const Y=v=>h-pad-(h-2*pad)*((v-mn)/(mx-mn));
+  const Y=v=>top+(h-top-bot)*(1-(v-mn)/(mx-mn));
   const d=points.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join(' ');
-  const area=d+` L ${X(points.length-1)} ${h-pad} L ${X(0)} ${h-pad} Z`;
-  const svg=`<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none">
-    ${fill?`<path d="${area}" fill="${stroke}" opacity=".10"/>`:''}
-    <line class="axis" x1="${pad}" y1="${Y(0)}" x2="${w-pad}" y2="${Y(0)}" stroke-dasharray="3 3"/>
-    <path d="${d}" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  </svg>`;
-  return el('div',{html:svg});
+  const area=d+` L ${X(points.length-1).toFixed(1)} ${Y(mn).toFixed(1)} L ${X(0).toFixed(1)} ${Y(mn).toFixed(1)} Z`;
+  const gid='g'+Math.random().toString(36).slice(2,7);
+  const last=points[points.length-1];
+  return el('div',{html:`<svg viewBox="0 0 ${w} ${h}" width="100%" preserveAspectRatio="none" style="height:${h}px"><defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".22"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs><line x1="${pad}" y1="${Y(0).toFixed(1)}" x2="${w-pad}" y2="${Y(0).toFixed(1)}" stroke="var(--line)" stroke-dasharray="3 4"/><path d="${area}" fill="url(#${gid})"/><path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${X(points.length-1).toFixed(1)}" cy="${Y(last).toFixed(1)}" r="3.4" fill="var(--accent)"/></svg>`});
 }
-function barChart(items,{w=340,h=120}={}){ // items:[{label,value}]
-  if(!items.length)return el('div');
-  const vals=items.map(i=>i.value); const mx=Math.max(...vals,0),mn=Math.min(...vals,0);
-  const pad=24,bw=(w-2*8)/items.length*0.6,gap=(w-2*8)/items.length*0.4;
-  const Y=v=>h-pad-(h-pad-10)*((v-mn)/((mx-mn)||1));
-  let bars='';items.forEach((it,i)=>{const x=8+i*((w-16)/items.length)+gap/2;const y0=Y(0),y=Y(it.value);const col=it.value>=0?'var(--accent)':'var(--bad)';bars+=`<rect x="${x.toFixed(1)}" y="${Math.min(y,y0).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.abs(y-y0).toFixed(1)}" rx="3" fill="${col}"/><text x="${(x+bw/2).toFixed(1)}" y="${h-8}" text-anchor="middle">${it.label}</text>`;});
-  return el('div',{html:`<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}">${bars}</svg>`});
+function sparkline(points){
+  if(!points.length||points.every(v=>v===0))return '';
+  const w=80,h=28,pad=2;let mn=Math.min(...points),mx=Math.max(...points);if(mn===mx){mx=mn+1;mn-=1;}
+  const X=i=>pad+(w-2*pad)*(i/Math.max(1,points.length-1));const Y=v=>pad+(h-2*pad)*(1-(v-mn)/(mx-mn));
+  const d=points.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join(' ');
+  const up=points[points.length-1]>=points[0];
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="${up?'var(--good)':'var(--bad)'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/></svg>`;
+}
+function barChart(items,{h=150}={}){
+  if(!items.length)return el('div');const w=560,padb=26,padt=14,n=items.length;
+  const mx=Math.max(...items.map(i=>i.value),0),mn=Math.min(...items.map(i=>i.value),0),span=(mx-mn)||1;
+  const Y=v=>padt+(h-padt-padb)*(1-(v-mn)/span);const slot=(w-16)/n,bw=slot*0.52;
+  let g='';items.forEach((it,i)=>{const x=8+i*slot+(slot-bw)/2,y0=Y(0),y=Y(it.value);const col=it.color||(it.value>=0?'var(--accent)':'var(--bad)');
+    g+=`<rect x="${x.toFixed(1)}" y="${Math.min(y,y0).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1,Math.abs(y-y0)).toFixed(1)}" rx="4" fill="${col}"/><text x="${(x+bw/2).toFixed(1)}" y="${(Math.min(y,y0)-5).toFixed(1)}" text-anchor="middle" style="font-weight:700;fill:var(--ink);font-size:10px">${it.vlabel??''}</text><text x="${(x+bw/2).toFixed(1)}" y="${h-7}" text-anchor="middle">${it.label}</text>`;});
+  return el('div',{html:`<svg viewBox="0 0 ${w} ${h}" width="100%" style="height:${h}px">${g}</svg>`});
 }
 function gauge(score,level){
   const col=level==='good'?'var(--good)':level==='warn'?'var(--warn)':'var(--bad)';
-  const r=52,c=2*Math.PI*r,off=c*(1-score/100);
-  return el('div',{class:'gauge',html:`<svg viewBox="0 0 140 140"><circle cx="70" cy="70" r="${r}" fill="none" stroke="var(--line)" stroke-width="12"/><circle cx="70" cy="70" r="${r}" fill="none" stroke="${col}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" transform="rotate(-90 70 70)"/><text x="70" y="66" text-anchor="middle" style="fill:var(--ink);font-size:30px;font-weight:800">${score}</text><text x="70" y="86" text-anchor="middle">/100</text></svg>`});
+  const r=58,c=2*Math.PI*r,off=c*(1-score/100);
+  return el('div',{class:'gauge',html:`<svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="${r}" fill="none" stroke="var(--grid)" stroke-width="13"/><circle cx="75" cy="75" r="${r}" fill="none" stroke="${col}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" transform="rotate(-90 75 75)"/><text x="75" y="72" text-anchor="middle" style="font-family:'Fraunces',serif;fill:var(--ink);font-size:38px;font-weight:700">${score}</text><text x="75" y="92" text-anchor="middle" style="font-size:11px">de 100</text></svg>`});
+}
+function hbarsEl(items,{max,unit='%'}={}){ // items:[{label,value,color}]
+  const mx=max||Math.max(...items.map(i=>Math.abs(i.value)),1);
+  const box=el('div',{class:'hbars'});
+  items.forEach(i=>{const wd=Math.min(100,Math.abs(i.value)/mx*100);
+    box.append(el('div',{class:'hb'},el('div',{class:'l'},i.label),
+      el('div',{class:'t'},el('div',{class:'f',style:`width:${wd}%;background:${i.color||'var(--accent)'}`})),
+      el('div',{class:'v'},unit==='%'?pct(i.value,1):eur0(i.value))));});
+  return box;
+}
+function footballEl(items){
+  const vals=items.map(i=>i.value).filter(isFinite);let mn=Math.min(...vals,0),mx=Math.max(...vals,0);const span=(mx-mn)||1,pad=90,w=560;
+  const X=v=>pad+(w-pad-20)*((v-mn)/span);const zero=X(0);
+  let g=`<line x1="${zero.toFixed(1)}" y1="14" x2="${zero.toFixed(1)}" y2="${14+items.length*34}" stroke="var(--line)" stroke-dasharray="3 3"/>`;
+  items.forEach((it,i)=>{const y=30+i*34,x=X(it.value),col=it.value>=0?'var(--accent)':'var(--bad)';
+    g+=`<text x="0" y="${y+4}" style="font-weight:600;fill:var(--ink);font-size:11px">${it.label}</text><line x1="${zero.toFixed(1)}" y1="${y}" x2="${x.toFixed(1)}" y2="${y}" stroke="${col}" stroke-width="2" opacity=".4"/><circle cx="${x.toFixed(1)}" cy="${y}" r="5.5" fill="${col}"/><text x="${(x+(it.value>=0?10:-10)).toFixed(1)}" y="${y+4}" text-anchor="${it.value>=0?'start':'end'}" style="font-size:10px">${eur0(it.value)}</text>`;});
+  return el('div',{html:`<svg viewBox="0 0 ${w} ${30+items.length*34+10}" width="100%">${g}</svg>`});
 }
 
 /* ------------------------------ Navegación ------------------------------ */
 const NAV=[
-  ['Cifras',[['dashboard','Cifras','▦'],['grupo','Cifras Grupo','🏛']]],
-  ['Análisis',[['ratios','Ratios y Magnitudes','▥'],['diagnostico','Diagnóstico','🩺']]],
-  ['Estados Financieros',[['balance','Balance de Situación','▤'],['pyg','Cuenta de Resultados','▤'],['fmnof','Masas y FM-NOF','▤'],['cashflow','Cash Flow','▤']]],
-  ['Tesorería',[['tesoreria','Posición Tesorería','◫'],['prevision','Previsión 13 semanas','📈']]],
-  ['Valoración',[['valoracion','Valoración de empresa','€']]],
-  ['Datos',[['datos','Cargar datos','⬆'],['documentos','Documentos','🗂']]],
+  ['Resumen',[['dashboard','Cifras','dashboard'],['grupo','Cifras grupo','grupo'],['informe','Informe','informe']]],
+  ['Análisis',[['ratios','Ratios y magnitudes','ratios'],['diagnostico','Diagnóstico','diagnostico']]],
+  ['Estados financieros',[['balance','Balance de situación','balance'],['pyg','Cuenta de resultados','pyg'],['fmnof','Masas y FM · NOF','fmnof'],['cashflow','Cash flow','cashflow']]],
+  ['Tesorería',[['tesoreria','Posición','tesoreria'],['prevision','Previsión 13 semanas','prevision']]],
+  ['Valoración',[['valoracion','Valoración de empresa','valoracion']]],
+  ['Datos',[['datos','Cargar datos','datos'],['documentos','Documentos','documentos']]],
 ];
 function renderNav(){
   const nav=$('#nav');nav.innerHTML='';
   NAV.forEach(([g,items])=>{
     const grp=el('div',{class:'navgroup'},el('h4',{},g));
     items.forEach(([id,label,ic])=>{
-      grp.append(el('a',{class:'nav '+(DB.ui.view===id?'active':''),href:'#'+id,onclick:()=>{closeSide();}},
-        el('span',{class:'ic'},ic),label));
+      grp.append(el('a',{class:'nav '+(DB.ui.view===id?'active':''),href:'#'+id,onclick:()=>{closeSide();},html:icon(ic)+'<span>'+label+'</span>'}));
     });
     nav.append(grp);
   });
@@ -357,13 +395,17 @@ function periodControls(){
   if(!DB.ui.year&&years.length){DB.ui.year=years[years.length-1];}
   const monthsForYear=periods.filter(p=>p[0]==DB.ui.year).map(p=>p[1]);
   if(!DB.ui.month&&monthsForYear.length){DB.ui.month=monthsForYear[monthsForYear.length-1];}
-  const compSel=el('div',{class:'sel'}, el('select',{onchange:e=>{DB.ui.company=e.target.value;DB.ui.year=null;DB.ui.month=null;save();route();}},
+  const compName=DB.ui.company==='__all__'?'Grupo (todas)':(DB.companies.find(c=>c.id===DB.ui.company)||{}).name||'—';
+  const segSel=(cur,opts,onCh)=>el('div',{class:'seg'},el('label',{class:'cur'},el('span',{class:'v'},cur),
+      el('select',{onchange:onCh},...opts)));
+  const compSel=segSel(compName,[
       el('option',{value:'__all__',...(DB.ui.company==='__all__'?{selected:''}:{})},'Grupo (todas)'),
-      ...DB.companies.map(c=>el('option',{value:c.id,...(DB.ui.company===c.id?{selected:''}:{})},c.name))));
-  const ySel=el('div',{class:'sel'},el('select',{onchange:e=>{DB.ui.year=+e.target.value;DB.ui.month=null;save();route();}},
-      ...years.map(y=>el('option',{value:y,...(DB.ui.year==y?{selected:''}:{})},y))));
-  const mSel=el('div',{class:'sel'},el('select',{onchange:e=>{DB.ui.month=+e.target.value;save();route();}},
-      ...monthsForYear.map(m=>el('option',{value:m,...(DB.ui.month==m?{selected:''}:{})},MESES[m-1]))));
+      ...DB.companies.map(c=>el('option',{value:c.id,...(DB.ui.company===c.id?{selected:''}:{})},c.name))],
+      e=>{DB.ui.company=e.target.value;DB.ui.year=null;DB.ui.month=null;save();route();});
+  const ySel=segSel(DB.ui.year||'—',years.map(y=>el('option',{value:y,...(DB.ui.year==y?{selected:''}:{})},y)),
+      e=>{DB.ui.year=+e.target.value;DB.ui.month=null;save();route();});
+  const mSel=segSel(DB.ui.month?MESES[DB.ui.month-1]:'—',monthsForYear.map(m=>el('option',{value:m,...(DB.ui.month==m?{selected:''}:{})},MESES[m-1])),
+      e=>{DB.ui.month=+e.target.value;save();route();});
   const box=el('div',{class:'controls'},compSel);
   if(years.length)box.append(ySel,mSel);
   return box;
@@ -378,9 +420,10 @@ function emptyState(){
       el('button',{class:'btn ghost',onclick:()=>{loadExample();}},'Cargar empresa de ejemplo')));
 }
 
+function pagehead(title,sub){return el('div',{class:'pagehead'},el('div',{class:'eyebrow'},'Panel Financiero'),el('h1',{class:'serif'},title),sub?el('p',{},sub):null);}
 function page(title,...body){
   const v=$('#view');v.innerHTML='';
-  v.append(el('h1',{class:'page'},title));
+  v.append(pagehead(title));
   if(DB.companies.length===0){v.append(emptyState());return null;}
   v.append(periodControls());
   const st=statementsFor(DB.ui.company,DB.ui.year,DB.ui.month);
@@ -389,38 +432,36 @@ function page(title,...body){
   return st;
 }
 
-function cifraCard(name,st,prev,key,fmtFn){
+function kpiTile(name,st,prev,key,{neg=false}={}){
   const cur=st.p[key]??st.b[key], pre=prev?(prev.p[key]??prev.b[key]):null;
   const delta=pre!=null&&pre!==0?((cur-pre)/Math.abs(pre))*100:null;
-  return el('div',{class:'card'},
-    el('h3',{},name),
-    el('div',{class:'big'},(fmtFn||eur)(cur)),
-    pre!=null?el('div',{class:'sub'},'Mes anterior: '+(fmtFn||eur)(pre)):null,
-    delta!=null?el('div',{class:'delta '+(delta>=0?'up':'down')},(delta>=0?'+':'')+num(delta,2)+' %'):null);
+  const serie=buildSerie(DB.ui.company,DB.ui.year,key).values;
+  const vcol= key==='neto'||key==='ebitda'? (cur>=0?'var(--good)':'var(--bad)') : (cur<0?'var(--bad)':'var(--ink)');
+  return el('div',{class:'kpi',html:sparkline(serie)+
+    `<div class="k-l">${name}</div><div class="k-v" style="color:${vcol}">${eur0(cur)}</div>`+
+    `<div class="k-s">${delta!=null?`<span class="delta ${delta>=0?'up':'down'}">${delta>=0?'▲':'▼'} ${num(Math.abs(delta),1)} %</span> vs. mes anterior`:'&nbsp;'}</div>`});
 }
-
 function viewCifras(title){
   const st=page(title,(st)=>{
     const prev=prevMonthStatements(DB.ui.company,DB.ui.year,DB.ui.month);
-    const cards=el('div',{class:'cards'},
-      cifraCard('Ventas',st,prev,'ventas'),
-      cifraCard('Compras',st,prev,'aprovis'),
-      cifraCard('Otros ingresos',st,prev,'otrosIng'),
-      cifraCard('Gastos de personal',st,prev,'personal'),
-      cifraCard('Gastos de explotación',st,prev,'otrosGastos'),
-      cifraCard('Amortizaciones',st,prev,'amort'),
-      cifraCard('Ingresos financieros',st,prev,'ingFin'),
-      cifraCard('Gastos financieros',st,prev,'gasFin'),
-      (s=>{const c=cifraCard('Resultado',st,prev,'neto');c.querySelector('.big').style.color=st.p.neto>=0?'var(--good)':'var(--bad)';return c;})());
-    return cards;
+    return el('div',{class:'grid kpis'},
+      kpiTile('Ventas',st,prev,'ventas'),
+      kpiTile('Compras',st,prev,'aprovis'),
+      kpiTile('Otros ingresos',st,prev,'otrosIng'),
+      kpiTile('Gastos de personal',st,prev,'personal'),
+      kpiTile('Gastos de explotación',st,prev,'otrosGastos'),
+      kpiTile('Amortizaciones',st,prev,'amort'),
+      kpiTile('Resultado de explotación',st,prev,'ebit'),
+      kpiTile('Gastos financieros',st,prev,'gasFin'),
+      kpiTile('Resultado del ejercicio',st,prev,'neto'));
   });
   if(st){
     const serie=buildSerie(DB.ui.company,DB.ui.year,'ventas');
     if(serie.values.some(v=>v!==0)){
-      $('#view').append(el('div',{class:'grid3',style:'margin-top:14px'},
-        chartCard('Evolución Ventas',buildSerie(DB.ui.company,DB.ui.year,'ventas')),
-        chartCard('Evolución Gastos',buildSerie(DB.ui.company,DB.ui.year,'gastosTot')),
-        chartCard('Evolución Resultado',buildSerie(DB.ui.company,DB.ui.year,'neto'))));
+      $('#view').append(el('div',{class:'grid g3',style:'margin-top:14px'},
+        chartCard('Evolución de ventas',buildSerie(DB.ui.company,DB.ui.year,'ventas')),
+        chartCard('Evolución de gastos',buildSerie(DB.ui.company,DB.ui.year,'gastosTot')),
+        chartCard('Evolución del resultado',buildSerie(DB.ui.company,DB.ui.year,'neto'))));
     }
   }
 }
@@ -437,29 +478,36 @@ function chartCard(title,serie){
 }
 
 function viewRatios(){
-  const st=page('Análisis de Ratios');
+  const st=page('Análisis de ratios');
   if(!st)return;
   const prevY=prevYearStatements(DB.ui.company,DB.ui.year,DB.ui.month);
   const ratios=computeRatios(st,DB.ui.month,prevY);
   const v=$('#view');
-  const search=el('input',{class:'search',placeholder:'Buscar ratio…',oninput:e=>{const q=e.target.value.toLowerCase();grid.querySelectorAll('.ratio').forEach(n=>{n.style.display=n.dataset.name.includes(q)?'':'none';});}});
+  const nb=ratios.filter(r=>r.level==='bad').length,nw=ratios.filter(r=>r.level==='warn').length,ng=ratios.filter(r=>r.level==='good').length;
+  v.append(el('div',{class:'controls',style:'margin-top:-6px'},
+    el('span',{class:'pill good'},ng+' favorables'),el('span',{class:'pill warn'},nw+' a vigilar'),el('span',{class:'pill bad'},nb+' críticos')));
+  const search=el('input',{class:'search',placeholder:'Buscar indicador…',oninput:e=>{const q=e.target.value.toLowerCase();grid.querySelectorAll('.ratio').forEach(n=>{n.style.display=n.dataset.name.includes(q)?'':'none';});}});
   v.append(search);
   const groups=[...new Set(ratios.map(r=>r.group))];
   const grid=el('div',{});
   groups.forEach(g=>{
-    grid.append(el('h3',{style:'margin:16px 0 8px;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.5px'},g));
-    const cards=el('div',{class:'cards'});
+    grid.append(el('div',{class:'grp-h'},g));
+    const cards=el('div',{class:'grid cards'});
     ratios.filter(r=>r.group===g).forEach(r=>cards.append(ratioCard(r)));
     grid.append(cards);
   });
   v.append(grid);
 }
-function fmtRatio(r){ if(r.fmt==='€')return eur0(r.value); if(r.fmt==='%')return pct(r.value); if(r.fmt==='días')return num(r.value,1)+' días'; if(r.fmt==='z')return num(r.value,2); return num(r.value,2); }
+function fmtRatio(r){ if(r.fmt==='€')return eur0(r.value); if(r.fmt==='%')return pct(r.value); if(r.fmt==='días')return num(r.value,0)+' días'; if(r.fmt==='z')return num(r.value,2); if(r.fmt==='x')return num(r.value,2)+'×'; return num(r.value,2); }
 function ratioCard(r){
-  return el('div',{class:'ratio','data-name':r.name.toLowerCase()},
-    el('div',{class:'r-top'},el('div',{class:'r-name'},r.name),el('span',{class:'dot '+r.level})),
-    el('div',{class:'r-val'},fmtRatio(r)),
-    r.comment?el('div',{class:'r-cmt'},r.comment):null);
+  const col=r.level==='good'?'var(--good)':r.level==='warn'?'var(--warn)':r.level==='bad'?'var(--bad)':'var(--muted)';
+  const frac=r.level==='good'?1:r.level==='warn'?.55:r.level==='bad'?.28:.5;
+  const lab=r.level==='good'?'Favorable':r.level==='warn'?'Vigilar':r.level==='bad'?'Crítico':'—';
+  return el('div',{class:'ratio','data-name':r.name.toLowerCase(),html:
+    `<div class="r-top"><div class="r-name">${r.name}</div><span class="pill ${r.level}">${lab}</span></div>`+
+    `<div class="r-val">${fmtRatio(r)}</div>`+
+    `<div class="meter"><i style="width:${frac*100}%;background:${col}"></i></div>`+
+    (r.comment?`<div class="r-cmt">${r.comment}</div>`:'')});
 }
 
 function viewDiagnostico(){
@@ -470,19 +518,16 @@ function viewDiagnostico(){
   const d=diagnose(st,ratios);
   const v=$('#view');
   v.append(el('div',{class:'card'},
-    el('div',{class:'score'},
+    el('div',{class:'hero'},
       gauge(d.score,d.level),
-      el('div',{},
-        el('div',{class:'badge '+d.level,style:'font-size:14px'},d.label),
-        el('div',{style:'font-size:14px;margin-top:8px;max-width:420px',class:'muted'},narrative(st,d,ratios)),
-        el('div',{style:'margin-top:10px'},...d.pil.map(p=>el('span',{class:'chip'},p.k+': '+Math.round(p.s))))))));
-  // pilares
-  v.append(el('div',{class:'card',style:'margin-top:12px'},el('h3',{},'Puntuación por áreas'),
-    barChart(d.pil.map(p=>({label:p.k.slice(0,6),value:Math.round(p.s)})),{h:140})));
-  // alertas
-  const al=el('div',{style:'margin-top:16px'},el('h3',{style:'color:var(--muted);text-transform:uppercase;font-size:13px;letter-spacing:.5px'},'Alertas ('+d.alerts.length+')'));
+      el('div',{style:'flex:1;min-width:240px'},
+        el('span',{class:'pill '+d.level,style:'font-size:12px'},d.label),
+        el('p',{class:'serif',style:'font-size:17px;line-height:1.4;margin:12px 0 0;max-width:46ch'},narrative(st,d,ratios))))));
+  v.append(el('div',{class:'card',style:'margin-top:14px'},el('h3',{},'Puntuación por áreas'),
+    hbarsEl(d.pil.map(p=>({label:p.k,value:Math.round(p.s),color:p.s>=70?'var(--good)':p.s>=45?'var(--warn)':'var(--bad)'})),{max:100})));
+  const al=el('div',{style:'margin-top:18px'},el('div',{class:'grp-h'},'Alertas · '+d.alerts.length));
   if(!d.alerts.length)al.append(el('div',{class:'note'},'Sin alertas críticas en este periodo.'));
-  d.alerts.forEach(a=>al.append(el('div',{class:'alert'},el('span',{class:'dot bad'}),el('div',{},el('b',{},a.name+': '+fmtRatio(a)),el('div',{class:'muted',style:'font-size:13px'},a.comment)))));
+  d.alerts.forEach(a=>al.append(el('div',{class:'alert'},el('span',{class:'dot bad'}),el('div',{},el('b',{},a.name+': '+fmtRatio(a)),el('div',{class:'muted',style:'font-size:12.5px;margin-top:2px'},a.comment)))));
   v.append(al);
 }
 function narrative(st,d,ratios){
@@ -851,42 +896,88 @@ function savePeriod(meta,accounts,manual){
 
 function viewDocumentos(){
   const v=$('#view');v.innerHTML='';
-  v.append(el('h1',{class:'page'},'Documentos'));
+  v.append(pagehead('Documentos','Exporta el análisis del periodo'));
   if(!DB.companies.length){v.append(emptyState());return;}
   v.append(periodControls());
-  v.append(el('div',{class:'note'},'Genera un informe completo (balance, cuenta de resultados, ratios, diagnóstico y valoración) del periodo seleccionado. Se abre el diálogo de impresión: elige “Guardar como PDF”.'));
+  v.append(el('div',{class:'note'},'El informe completo se ve en la sección Informe y desde ahí se descarga en PDF. Aquí puedes exportar los ratios a Excel.'));
   v.append(el('div',{class:'controls'},
-    el('button',{class:'btn',onclick:()=>buildReport()},'📄 Generar informe (PDF)'),
-    el('button',{class:'btn ghost',onclick:()=>exportRatiosExcel()},'⬇ Ratios a Excel')));
+    el('button',{class:'btn',onclick:()=>location.hash='informe',html:icon('informe')+'<span>Ver informe</span>'}),
+    el('button',{class:'btn ghost',onclick:()=>exportRatiosExcel()},'Ratios a Excel')));
 }
-function buildReport(){
-  const st=statementsFor(DB.ui.company,DB.ui.year,DB.ui.month); if(!st){alert('Selecciona un periodo con datos.');return;}
-  const prevY=prevYearStatements(DB.ui.company,DB.ui.year,DB.ui.month);
-  const ratios=computeRatios(st,DB.ui.month,prevY); const d=diagnose(st,ratios);
-  const compName=DB.ui.company==='__all__'?'Grupo (todas las sociedades)':(DB.companies.find(c=>c.id===DB.ui.company)||{}).name||'';
-  const b=st.b,p=st.p;
-  const row=(l,val)=>`<tr><td>${l}</td><td>${eur(val)}</td></tr>`;
-  const rrow=r=>`<tr><td>${r.name}</td><td>${fmtRatio(r)}</td></tr>`;
-  const val=valuation(st,DB.ui.month,DB.valParams||{wacc:10,g:3,gt:2,tax:25,n:5,capex:Math.round(annual(p.amort,DB.ui.month)),dnof:0,mEbitda:6,mVentas:1,mPer:10});
-  const html=`
-    <div class="r-head"><div><div style="font-size:20px;font-weight:800">Informe financiero</div>
-      <div>${compName} · ${MESES[DB.ui.month-1]} ${DB.ui.year}</div></div>
-      <div style="text-align:right;font-size:11px">Panel Financiero<br>${new Date().toLocaleDateString('es-ES')}</div></div>
-    <h2>Diagnóstico</h2>
-    <p style="font-size:12px"><b>Puntuación: ${d.score}/100 — ${d.label}.</b> ${narrative(st,d,ratios)}</p>
-    <h2>Balance de Situación</h2>
-    <table><tr><th>Activo</th><th>Importe</th></tr>${row('Activo no corriente',b.anc)}${row('Existencias',b.existencias)}${row('Realizable',b.realizable)}${row('Disponible',b.disponible)}${row('TOTAL ACTIVO',b.activo)}</table>
-    <table><tr><th>Patrimonio neto y pasivo</th><th>Importe</th></tr>${row('Patrimonio neto',b.pn)}${row('Pasivo no corriente',b.pnc)}${row('Pasivo corriente',b.pc)}${row('TOTAL PN + PASIVO',b.pasivoTotalPN)}</table>
-    <h2>Cuenta de Resultados</h2>
-    <table><tr><th>Concepto</th><th>Importe</th></tr>${row('Ventas',p.ventas)}${row('Compras',-p.aprovis)}${row('Gastos de personal',-p.personal)}${row('Otros gastos explotación',-p.otrosGastos)}${row('Amortización',-p.amort)}${row('RESULTADO EXPLOTACIÓN (EBIT)',p.ebit)}${row('Resultado financiero',p.resFin)}${row('RESULTADO EJERCICIO',p.neto)}${row('EBITDA',p.ebitda)}</table>
-    <h2>Ratios</h2>
-    <table><tr><th>Ratio</th><th>Valor</th></tr>${ratios.map(rrow).join('')}</table>
-    <h2>Valoración (valor del accionista)</h2>
-    <table><tr><th>Método</th><th>Valor</th></tr>${val.methods.map(([l,x])=>`<tr><td>${l}</td><td>${eur0(x)}</td></tr>`).join('')}<tr><td>Rango</td><td>${eur0(val.min)} — ${eur0(val.max)}</td></tr></table>
-    <div class="foot">Elaborado con Panel Financiero · Antonio Guillén Peche. Las cifras proceden de los datos cargados por el usuario; los ratios y valoraciones son orientativos y no constituyen asesoramiento.</div>`;
-  const r=$('#report');r.innerHTML=html;
-  setTimeout(()=>{window.print();},60);
+
+function miniKpi(label,val,signed){
+  const col=signed?(val>=0?'var(--good)':'var(--bad)'):'var(--ink)';
+  return el('div',{class:'kpi',html:`<div class="k-l">${label}</div><div class="k-v" style="color:${col}">${eur0(val)}</div>`});
 }
+function tbl(head,rows){ // rows: [[label,...vals,cls]] where last string starting with '@' is class
+  const t=el('table',{class:'tbl'});
+  if(head)t.append(el('tr',{},...head.map((h,i)=>el('th',{},h))));
+  rows.forEach(r=>{let cls='';if(typeof r[r.length-1]==='string'&&r[r.length-1][0]==='@'){cls=r.pop().slice(1);}
+    t.append(el('tr',{class:cls},...r.map((c,i)=>el('td',{class:(typeof c==='string'&&c.indexOf('-')===0?'neg':'')},c))));});
+  return t;
+}
+function viewInforme(){
+  const v=$('#view');v.innerHTML='';
+  v.append(pagehead('Informe','Análisis y diagnóstico del periodo'));
+  if(!DB.companies.length){v.append(emptyState());return;}
+  v.append(periodControls());
+  const st=statementsFor(DB.ui.company,DB.ui.year,DB.ui.month);
+  if(!st){v.append(el('div',{class:'note'},'No hay datos para el periodo seleccionado.'));return;}
+  v.append(el('div',{class:'controls'},
+    el('button',{class:'btn',onclick:()=>window.print(),html:icon('informe')+'<span>Descargar PDF</span>'}),
+    el('button',{class:'btn ghost',onclick:()=>exportRatiosExcel()},'Ratios a Excel')));
+  const m=DB.ui.month,y=DB.ui.year,b=st.b,p=st.p;
+  const prevY=prevYearStatements(DB.ui.company,y,m);
+  const ratios=computeRatios(st,m,prevY),d=diagnose(st,ratios);
+  if(!DB.valParams)DB.valParams={wacc:12,g:2,gt:1.5,tax:25,n:5,capex:Math.round(annual(p.amort,m)),dnof:0,mEbitda:6,mVentas:1,mPer:10};
+  const val=valuation(st,m,DB.valParams);
+  const comp=DB.ui.company==='__all__'?'Grupo (todas las sociedades)':(DB.companies.find(c=>c.id===DB.ui.company)||{}).name||'';
+  const pcv=(x,den)=>den?pct(x/den*100,1):'—';
+  const rep=el('div',{class:'report'});
+  rep.append(el('div',{class:'r-cover',html:
+    `<div class="ey">Informe de análisis y diagnóstico</div><h2 class="serif">Análisis económico-financiero</h2>`+
+    `<div class="sub">${comp} · ${MESES[m-1]} ${y}</div>`+
+    `<div class="meta"><div><b>Sociedad</b>${comp}</div><div><b>Periodo</b>${MESES[m-1]} ${y}</div><div><b>Elaborado por</b>Antonio Guillén Peche</div><div><b>Fecha</b>${new Date().toLocaleDateString('es-ES')}</div></div>`}));
+  const sec=(no,title,...nodes)=>{const s=el('div',{class:'r-sec'},el('div',{class:'sh'},el('span',{class:'no serif'},no),el('h3',{},title)));nodes.forEach(n=>n&&s.append(n));return s;};
+  // 1 resumen
+  rep.append(sec('1','Resumen ejecutivo',
+    el('div',{class:'hero'},gauge(d.score,d.level),
+      el('div',{style:'flex:1;min-width:240px'},el('span',{class:'pill '+d.level,style:'font-size:12px'},d.label),
+        el('p',{class:'serif',style:'font-size:16px;line-height:1.4;margin:10px 0 0;max-width:48ch'},narrative(st,d,ratios)))),
+    el('div',{class:'grid kpis',style:'margin-top:16px'},miniKpi('Ventas',p.ventas),miniKpi('EBITDA',p.ebitda,true),miniKpi('Resultado',p.neto,true),miniKpi('Tesorería',b.disponible,true))));
+  // 2 balance
+  rep.append(sec('2','Situación patrimonial',
+    tbl(['Activo','Importe','%'],[['Activo no corriente',eur0(b.anc),pcv(b.anc,b.activo),'@total'],['Existencias',eur0(b.existencias),pcv(b.existencias,b.activo),'@sub'],['Realizable',eur0(b.realizable),pcv(b.realizable,b.activo),'@sub'],['Disponible',eur0(b.disponible),pcv(b.disponible,b.activo),'@sub'],['TOTAL ACTIVO',eur0(b.activo),'100 %','@total']]),
+    el('div',{style:'height:12px'}),
+    tbl(['Patrimonio neto y pasivo','Importe','%'],[['Patrimonio neto',eur0(b.pn),pcv(b.pn,b.activo)],['Pasivo no corriente',eur0(b.pnc),pcv(b.pnc,b.activo)],['Pasivo corriente',eur0(b.pc),pcv(b.pc,b.activo)],['TOTAL PN + PASIVO',eur0(b.pasivoTotalPN),'100 %','@total']]),
+    el('h3',{class:'serif',style:'font-size:15px;margin:18px 0 6px'},'Estructura de financiación'),
+    hbarsEl([{label:'Patrimonio neto',value:b.pn/b.activo*100,color:'var(--accent)'},{label:'Pasivo no corriente',value:b.pnc/b.activo*100,color:'#2563eb'},{label:'Pasivo corriente',value:b.pc/b.activo*100,color:'var(--warn)'}])));
+  // 3 pyg
+  rep.append(sec('3','Cuenta de resultados',
+    tbl(['Concepto','Importe','%'],[['Importe neto cifra de negocios',eur0(p.ventas),'100 %','@total'],['Aprovisionamientos',eur0(-p.aprovis),pcv(-p.aprovis,p.ventas),'@sub'],['Otros ingresos de explotación',eur0(p.otrosIng),pcv(p.otrosIng,p.ventas),'@sub'],['Gastos de personal',eur0(-p.personal),pcv(-p.personal,p.ventas),'@sub'],['Otros gastos de explotación',eur0(-p.otrosGastos),pcv(-p.otrosGastos,p.ventas),'@sub'],['Amortización',eur0(-p.amort),pcv(-p.amort,p.ventas),'@sub'],['RESULTADO DE EXPLOTACIÓN (EBIT)',eur0(p.ebit),pcv(p.ebit,p.ventas),'@total'],['Resultado financiero',eur0(p.resFin),pcv(p.resFin,p.ventas),'@sub'],['RESULTADO DEL EJERCICIO',eur0(p.neto),pcv(p.neto,p.ventas),'@total'],['EBITDA',eur0(p.ebitda),pcv(p.ebitda,p.ventas),'@total']])));
+  // 4 ratios
+  const rsec=sec('4','Análisis de ratios',el('div',{class:'controls'},el('span',{class:'pill good'},ratios.filter(r=>r.level==='good').length+' favorables'),el('span',{class:'pill warn'},ratios.filter(r=>r.level==='warn').length+' a vigilar'),el('span',{class:'pill bad'},ratios.filter(r=>r.level==='bad').length+' críticos')));
+  [...new Set(ratios.map(r=>r.group))].forEach(g=>{
+    rsec.append(el('div',{class:'grp-h'},g));
+    rsec.append(tbl(null,ratios.filter(r=>r.group===g).map(r=>[r.name,fmtRatio(r),estadoPill(r.level)])));
+  });
+  rep.append(rsec);
+  // 5 diagnóstico
+  const dsec=sec('5','Diagnóstico y alertas',
+    hbarsEl(d.pil.map(x=>({label:x.k,value:Math.round(x.s),color:x.s>=70?'var(--good)':x.s>=45?'var(--warn)':'var(--bad)'})),{max:100}));
+  if(!d.alerts.length)dsec.append(el('div',{class:'note',style:'margin-top:14px'},'Sin alertas críticas.'));
+  else{const al=el('div',{style:'margin-top:14px'});d.alerts.forEach(a=>{const r=ratios.find(x=>x.name===a.name);al.append(el('div',{class:'alert'},el('span',{class:'dot bad'}),el('div',{},el('b',{},a.name+': '+fmtRatio(r||a)),el('div',{class:'muted',style:'font-size:12.5px;margin-top:2px'},(r||a).comment||''))));});dsec.append(al);}
+  rep.append(dsec);
+  // 6 valoración
+  rep.append(sec('6','Valoración orientativa',
+    (p.ebitda<0?el('div',{class:'callout'},'Con EBITDA y resultado de explotación negativos, los métodos por rentabilidad (descuento de flujos y EV/EBITDA) no son significativos. La referencia por múltiplo de ventas solo se materializa con un plan de recuperación.'):null),
+    footballEl([{label:'Múltiplo s/ ventas',value:val.eqVentas},{label:'Descuento de flujos',value:val.eqDCF},{label:'EV / EBITDA',value:val.eqEbitda}]),
+    el('p',{class:'cap'},'Valor del accionista por método (valor de empresa − deuda financiera neta de '+eur0(val.deudaNeta)+').')));
+  // pie
+  rep.append(el('div',{class:'r-sec',style:'color:var(--muted);font-size:11.5px'},'Elaborado con Panel Financiero · Antonio Guillén Peche. Las cifras proceden de los datos cargados; los ratios y valoraciones son orientativos y no constituyen asesoramiento.'));
+  v.append(rep);
+}
+function estadoPill(lvl){const lab=lvl==='good'?'Favorable':lvl==='warn'?'Vigilar':lvl==='bad'?'Crítico':'—';const s=document.createElement('span');s.className='pill '+lvl;s.textContent=lab;return s;}
 function exportRatiosExcel(){
   const st=statementsFor(DB.ui.company,DB.ui.year,DB.ui.month); if(!st){alert('Selecciona un periodo con datos.');return;}
   const prevY=prevYearStatements(DB.ui.company,DB.ui.year,DB.ui.month);
@@ -947,7 +1038,7 @@ function closeSide(){$('#side').classList.remove('open');$('#scrim').classList.r
 function route(){
   const h=(location.hash||'#dashboard').slice(1);
   DB.ui.view=h;save();renderNav();
-  const map={dashboard:()=>viewCifras('Cifras'),grupo:()=>viewCifras('Cifras Grupo'),ratios:viewRatios,diagnostico:viewDiagnostico,balance:viewBalance,pyg:viewPyG,fmnof:viewFmNof,cashflow:viewCashflow,tesoreria:viewTesoreria,prevision:viewPrevision,valoracion:viewValoracion,datos:viewDatos,documentos:viewDocumentos};
+  const map={dashboard:()=>viewCifras('Cifras'),grupo:()=>viewCifras('Cifras grupo'),informe:viewInforme,ratios:viewRatios,diagnostico:viewDiagnostico,balance:viewBalance,pyg:viewPyG,fmnof:viewFmNof,cashflow:viewCashflow,tesoreria:viewTesoreria,prevision:viewPrevision,valoracion:viewValoracion,datos:viewDatos,documentos:viewDocumentos};
   (map[h]||map.dashboard)();
   $('#view').scrollTop=0;document.querySelector('.main').scrollTop=0;
 }
