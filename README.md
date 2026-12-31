@@ -1,15 +1,21 @@
 # Panel Financiero
 
-App web (PWA) de análisis, diagnóstico, previsión de tesorería y valoración de empresas
-a partir de un sumas y saldos, un mayor o las cuentas en PDF.
+App web (PWA) en **Vite + React** de análisis, diagnóstico, previsión de tesorería
+y valoración de empresas a partir de un sumas y saldos, un mayor o las cuentas en PDF.
 
-- Balance de situación y Cuenta de Resultados desde el PGC
-- ~45 ratios con semáforo y comentario
-- Diagnóstico financiero (score + alertas)
-- Previsión de tesorería a 13 semanas (escenarios)
-- Valoración por DCF y múltiplos
-- Temas Auto / Blanco / Claro / Noche · PWA instalable
+- De sumas y saldos / PDF (modelo PGC) → Balance y Cuenta de Resultados
+- ~45 ratios con semáforo, diagnóstico con score y alertas
+- Previsión de tesorería a 13 semanas · Valoración DCF + múltiplos
+- Informe en pantalla y exportable a PDF
+- Aspecto nativo iOS (barra de pestañas), responsive, tema claro/oscuro, tipografía Manrope
 
-Sin dependencias de build: HTML + JavaScript. Se publica tal cual en GitHub Pages.
+## Desarrollo
+```
+npm install
+npm run dev      # servidor local
+npm run build    # compila a docs/ (lo que sirve GitHub Pages)
+```
+
+GitHub Pages: Settings → Pages → Deploy from a branch → `main` / carpeta `/docs`.
 
 Créditos: Antonio Guillén Peche.
