@@ -103,7 +103,22 @@ h1.page{font-family:'Fraunces',serif;font-size:27px;font-weight:700;letter-spaci
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:var(--shadow)}
 .card>h3{margin:0 0 12px;font-size:13px;font-weight:700;color:var(--muted);display:flex;align-items:center;justify-content:space-between;letter-spacing:.01em}
 
+/* cockpit / overview */
+.overview{display:grid;grid-template-columns:1.1fr 1fr;gap:0;padding:0;overflow:hidden}
+.ov-main{padding:22px 24px;display:flex;gap:20px;align-items:center;border-right:1px solid var(--line)}
+.ov-main .gauge{width:124px;height:124px;flex:0 0 auto}
+.ov-head{min-width:0}
+.ov-head .eyebrow{color:var(--accent);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.ov-verdict{font-family:'Fraunces',serif;font-size:18px;line-height:1.32;margin:8px 0 12px;letter-spacing:-.01em}
+.ov-stats{display:flex;gap:18px;flex-wrap:wrap}
+.ov-stats .s .l{font-size:11px;color:var(--muted);font-weight:600}
+.ov-stats .s .n{font-family:'Fraunces',serif;font-size:18px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.ov-chart{padding:18px 22px;display:flex;flex-direction:column;justify-content:center;background:var(--panel-2)}
+.ov-chart .t{font-size:12px;color:var(--muted);font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between}
+@media(max-width:860px){.overview{grid-template-columns:1fr}.ov-main{border-right:0;border-bottom:1px solid var(--line);flex-wrap:wrap}}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 17px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.kpi::after{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent);opacity:0;transition:opacity .15s}
+.kpi:hover::after{opacity:.5}
 .kpi .k-l{font-size:12px;color:var(--muted);font-weight:600}
 .kpi .k-v{font-family:'Fraunces',serif;font-size:26px;font-weight:700;letter-spacing:-.02em;margin:7px 0 2px;line-height:1;white-space:nowrap}
 .kpi .k-s{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:7px;margin-top:6px}

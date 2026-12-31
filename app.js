@@ -442,9 +442,25 @@ function kpiTile(name,st,prev,key,{neg=false}={}){
     `<div class="k-s">${delta!=null?`<span class="delta ${delta>=0?'up':'down'}">${delta>=0?'▲':'▼'} ${num(Math.abs(delta),1)} %</span> vs. mes anterior`:'&nbsp;'}</div>`});
 }
 function viewCifras(title){
-  const st=page(title,(st)=>{
-    const prev=prevMonthStatements(DB.ui.company,DB.ui.year,DB.ui.month);
-    return el('div',{class:'grid kpis'},
+  const st=page(title);
+  if(!st)return;
+  const v=$('#view');
+  const prev=prevMonthStatements(DB.ui.company,DB.ui.year,DB.ui.month);
+  const prevY=prevYearStatements(DB.ui.company,DB.ui.year,DB.ui.month);
+  const ratios=computeRatios(st,DB.ui.month,prevY),d=diagnose(st,ratios);
+  const comp=DB.ui.company==='__all__'?'Grupo (todas)':(DB.companies.find(c=>c.id===DB.ui.company)||{}).name||'';
+  const firstSentence=narrative(st,d,ratios,prevY).split('. ')[0]+'.';
+  const mE=st.p.ventas?st.p.ebit/st.p.ventas*100:NaN;
+  const ventasSerie=buildSerie(DB.ui.company,DB.ui.year,'ventas');
+  const miniStat=(l,val,signed)=>`<div class="s"><div class="l">${l}</div><div class="n" style="color:${signed&&val<0?'var(--bad)':signed&&val>=0?'var(--good)':'var(--ink)'}">${eur0(val)}</div></div>`;
+  const chartT=`<div class="t"><span>Evolución de ventas · ${DB.ui.year}</span><span>${eur0(st.p.ventas)}</span></div>`;
+  const ovChart=el('div',{class:'ov-chart'});ovChart.innerHTML=chartT;ovChart.append(lineChart(ventasSerie.values,{zero:true,h:130}));
+  const overview=el('div',{class:'card overview'},
+    el('div',{class:'ov-main'},gauge(d.score,d.level),
+      el('div',{class:'ov-head',html:`<div class="eyebrow">${comp} · ${MESES[DB.ui.month-1]} ${DB.ui.year}</div><div class="ov-verdict">${firstSentence}</div><div class="ov-stats">${miniStat('Ventas',st.p.ventas)}${miniStat('EBITDA',st.p.ebitda,true)}${miniStat('Resultado',st.p.neto,true)}</div>`})),
+    ovChart);
+  v.append(overview);
+  v.append(el('div',{class:'grid kpis',style:'margin-top:14px'},
       kpiTile('Ventas',st,prev,'ventas'),
       kpiTile('Compras',st,prev,'aprovis'),
       kpiTile('Otros ingresos',st,prev,'otrosIng'),
@@ -453,16 +469,12 @@ function viewCifras(title){
       kpiTile('Amortizaciones',st,prev,'amort'),
       kpiTile('Resultado de explotación',st,prev,'ebit'),
       kpiTile('Gastos financieros',st,prev,'gasFin'),
-      kpiTile('Resultado del ejercicio',st,prev,'neto'));
-  });
-  if(st){
-    const serie=buildSerie(DB.ui.company,DB.ui.year,'ventas');
-    if(serie.values.some(v=>v!==0)){
-      $('#view').append(el('div',{class:'grid g3',style:'margin-top:14px'},
-        chartCard('Evolución de ventas',buildSerie(DB.ui.company,DB.ui.year,'ventas')),
-        chartCard('Evolución de gastos',buildSerie(DB.ui.company,DB.ui.year,'gastosTot')),
-        chartCard('Evolución del resultado',buildSerie(DB.ui.company,DB.ui.year,'neto'))));
-    }
+      kpiTile('Resultado del ejercicio',st,prev,'neto')));
+  if(ventasSerie.values.some(x=>x!==0)){
+    v.append(el('div',{class:'grid g3',style:'margin-top:14px'},
+      chartCard('Evolución de gastos',buildSerie(DB.ui.company,DB.ui.year,'gastosTot')),
+      chartCard('Evolución del resultado',buildSerie(DB.ui.company,DB.ui.year,'neto')),
+      chartCard('Evolución de compras',buildSerie(DB.ui.company,DB.ui.year,'aprovis'))));
   }
 }
 function buildSerie(comp,year,key){
