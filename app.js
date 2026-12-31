@@ -313,7 +313,8 @@ const IC={
  valoracion:'<circle cx="12" cy="12" r="9"/><path d="M15 9.5a3.5 3.5 0 0 0-5 0M15 14.5a3.5 3.5 0 0 1-5 0M8 11h6M8 13h5"/>',
  informe:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6M9 9h2"/>',
  datos:'<path d="M12 4v11"/><path d="M8 8l4-4 4 4"/><path d="M20 16a4 4 0 0 0-1.8-7.4A6 6 0 0 0 6.3 9 4 4 0 0 0 5 16.8"/>',
- documentos:'<path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
+ documentos:'<path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+ more:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>'
 };
 function icon(k){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]||IC.dashboard}</svg>`;}
 
@@ -348,7 +349,7 @@ function barChart(items,{h=150}={}){
 function gauge(score,level){
   const col=level==='good'?'var(--good)':level==='warn'?'var(--warn)':'var(--bad)';
   const r=58,c=2*Math.PI*r,off=c*(1-score/100);
-  return el('div',{class:'gauge',html:`<svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="${r}" fill="none" stroke="var(--grid)" stroke-width="13"/><circle cx="75" cy="75" r="${r}" fill="none" stroke="${col}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" transform="rotate(-90 75 75)"/><text x="75" y="72" text-anchor="middle" style="font-family:'Fraunces',serif;fill:var(--ink);font-size:38px;font-weight:700">${score}</text><text x="75" y="92" text-anchor="middle" style="font-size:11px">de 100</text></svg>`});
+  return el('div',{class:'gauge',html:`<svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="${r}" fill="none" stroke="var(--grid)" stroke-width="13"/><circle cx="75" cy="75" r="${r}" fill="none" stroke="${col}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" transform="rotate(-90 75 75)"/><text x="75" y="72" text-anchor="middle" style="font-family:'Manrope',sans-serif;fill:var(--ink);font-size:36px;font-weight:800">${score}</text><text x="75" y="92" text-anchor="middle" style="font-size:11px">de 100</text></svg>`});
 }
 function hbarsEl(items,{max,unit='%'}={}){ // items:[{label,value,color}]
   const mx=max||Math.max(...items.map(i=>Math.abs(i.value)),1);
@@ -1060,23 +1061,46 @@ function cycleTheme(){
 let flashT;function flash(msg){let f=$('#flash');if(!f){f=el('div',{id:'flash',style:'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--side);color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;z-index:99;box-shadow:0 6px 24px #0004'});document.body.append(f);}f.textContent=msg;f.style.opacity='1';clearTimeout(flashT);flashT=setTimeout(()=>f.style.opacity='0',1500);}
 
 /* ------------------------------ Router ---------------------------------- */
-function closeSide(){$('#side').classList.remove('open');$('#scrim').classList.remove('show');}
+/* ------------------------- Barra de pestañas + hoja Más ------------------ */
+const TABS=[['dashboard','Cifras','dashboard'],['ratios','Ratios','ratios'],['diagnostico','Diagnóstico','diagnostico'],['informe','Informe','informe'],['__more__','Más','more']];
+const MORE=[
+  ['Resumen',[['grupo','Cifras grupo','grupo']]],
+  ['Estados financieros',[['balance','Balance de situación','balance'],['pyg','Cuenta de resultados','pyg'],['fmnof','Masas y FM · NOF','fmnof'],['cashflow','Cash flow','cashflow']]],
+  ['Tesorería',[['tesoreria','Posición de tesorería','tesoreria'],['prevision','Previsión 13 semanas','prevision']]],
+  ['Valoración',[['valoracion','Valoración de empresa','valoracion']]],
+  ['Datos',[['datos','Cargar datos','datos'],['documentos','Documentos','documentos']]],
+];
+const MORE_IDS=['grupo','balance','pyg','fmnof','cashflow','tesoreria','prevision','valoracion','datos','documentos'];
+function renderTabbar(){
+  const tb=$('#tabbar');if(!tb)return;tb.innerHTML='';
+  TABS.forEach(([id,label,ic])=>{
+    const isMore=id==='__more__';
+    const active=isMore?MORE_IDS.includes(DB.ui.view):DB.ui.view===id;
+    tb.append(el('button',{class:'tab'+(active?' active':''),onclick:()=>{isMore?openSheet():(location.hash=id);},html:icon(ic)+'<span>'+label+'</span>'}));
+  });
+}
+function openSheet(){
+  const s=$('#sheet');s.innerHTML='<div class="grab"></div>';
+  MORE.forEach(([g,items])=>{s.append(el('h4',{},g));items.forEach(([id,label,ic])=>s.append(el('div',{class:'item',onclick:()=>{closeSheet();location.hash=id;},html:icon(ic)+'<span>'+label+'</span>'})));});
+  $('#sheetScrim').classList.add('show');s.classList.add('show');
+}
+function closeSheet(){$('#sheetScrim').classList.remove('show');$('#sheet').classList.remove('show');}
+function closeSide(){closeSheet();}
 function route(){
   const h=(location.hash||'#dashboard').slice(1);
-  DB.ui.view=h;save();renderNav();
+  DB.ui.view=h;save();renderNav();renderTabbar();
   const map={dashboard:()=>viewCifras('Cifras'),grupo:()=>viewCifras('Cifras grupo'),informe:viewInforme,ratios:viewRatios,diagnostico:viewDiagnostico,balance:viewBalance,pyg:viewPyG,fmnof:viewFmNof,cashflow:viewCashflow,tesoreria:viewTesoreria,prevision:viewPrevision,valoracion:viewValoracion,datos:viewDatos,documentos:viewDocumentos};
   (map[h]||map.dashboard)();
-  $('#view').scrollTop=0;document.querySelector('.main').scrollTop=0;
+  window.scrollTo(0,0);const m=document.querySelector('.main');if(m)m.scrollTop=0;$('#view').scrollTop=0;
 }
 window.addEventListener('hashchange',route);
 
 /* ------------------------------ Init ------------------------------------ */
 function init(){
-  load();applyTheme();renderNav();
+  load();applyTheme();renderNav();renderTabbar();
   $('#themeBtn').onclick=cycleTheme;
   $('#dataBtn').onclick=()=>location.hash='datos';
-  $('#menuBtn').onclick=()=>{$('#side').classList.toggle('open');$('#scrim').classList.toggle('show');};
-  $('#scrim').onclick=closeSide;
+  const ss=$('#sheetScrim');if(ss)ss.onclick=closeSheet;
   if(!location.hash)location.hash='dashboard';
   route();
 }
