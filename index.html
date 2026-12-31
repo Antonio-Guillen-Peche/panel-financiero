@@ -110,6 +110,14 @@ h1.page{font-size:29px;font-weight:800;letter-spacing:-.03em;margin:6px 0 16px}
 .delta.up{color:var(--good);background:var(--good-soft)} .delta.down{color:var(--bad);background:var(--bad-soft)}
 .pos{color:var(--good)} .neg{color:var(--bad)}
 
+/* tira de estado (semáforo a golpe de vista) */
+.status-strip{display:flex;gap:10px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px;margin-bottom:14px}
+.status-strip::-webkit-scrollbar{height:0}
+.st-chip{display:flex;align-items:center;gap:10px;background:var(--panel);border:.5px solid var(--line);border-radius:14px;padding:11px 14px;box-shadow:var(--shadow);flex:0 0 auto}
+.st-chip .dot{width:11px;height:11px}
+.st-chip .sl{font-size:10.5px;color:var(--muted);font-weight:700;letter-spacing:.02em;text-transform:uppercase}
+.st-chip .sv{font-size:16px;font-weight:800;letter-spacing:-.03em;white-space:nowrap;margin-top:1px}
+
 /* overview cockpit */
 .overview{padding:0;overflow:hidden}
 .ov-main{padding:18px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}

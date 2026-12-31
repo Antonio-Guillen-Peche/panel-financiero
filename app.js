@@ -461,7 +461,9 @@ function viewCifras(title){
       el('div',{class:'ov-head',html:`<div class="eyebrow">${comp} · ${MESES[DB.ui.month-1]} ${DB.ui.year}</div><div class="ov-verdict">${firstSentence}</div><div class="ov-stats">${miniStat('Ventas',st.p.ventas)}${miniStat('EBITDA',st.p.ebitda,true)}${miniStat('Resultado',st.p.neto,true)}</div>`})),
     ovChart);
   v.append(overview);
-  v.append(el('div',{class:'grid kpis',style:'margin-top:14px'},
+  v.append(el('div',{style:'height:14px'}));
+  v.append(statusStrip(st,ratios,d));
+  v.append(el('div',{class:'grid kpis'},
       kpiTile('Ventas',st,prev,'ventas'),
       kpiTile('Compras',st,prev,'aprovis'),
       kpiTile('Otros ingresos',st,prev,'otrosIng'),
@@ -565,6 +567,24 @@ function narrative(st,d,ratios,prevY){
   return S.join(' ');
 }
 
+/* --------- tira de estado: salud a golpe de vista --------- */
+function statusStrip(st,ratios,d){
+  const g=n=>ratios.find(x=>x.name.startsWith(n));
+  const chips=[{label:'Salud',val:d.score+' / 100',level:d.level}];
+  const liq=g('Liquidez'),sol=g('Solvencia'),end=g('Endeudamiento');
+  if(liq)chips.push({label:'Liquidez',val:fmtRatio(liq),level:liq.level});
+  if(sol)chips.push({label:'Solvencia',val:fmtRatio(sol),level:sol.level});
+  if(end)chips.push({label:'Deuda',val:fmtRatio(end),level:end.level});
+  chips.push({label:'Resultado',val:eur0(st.p.neto),level:st.p.neto>=0?'good':'bad'});
+  const box=el('div',{class:'status-strip'});
+  chips.forEach(c=>box.append(el('div',{class:'st-chip',html:`<span class="dot ${c.level}"></span><div><div class="sl">${c.label}</div><div class="sv">${c.val}</div></div>`})));
+  return box;
+}
+function statusFor(st){
+  const prevY=prevYearStatements(DB.ui.company,DB.ui.year,DB.ui.month);
+  const ratios=computeRatios(st,DB.ui.month,prevY);
+  return statusStrip(st,ratios,diagnose(st,ratios));
+}
 /* --------- tablas de estados financieros (comparativa + ajuste) --------- */
 function tblWrap(t){return el('div',{class:'tbl-wrap'},t);}
 function stmtTable(headLabel,years,rows){
@@ -584,6 +604,7 @@ function stmtTable(headLabel,years,rows){
 }
 function viewBalance(){
   const st=page('Balance de situación');if(!st)return;const v=$('#view');
+  v.append(statusFor(st));
   const prevY=prevYearStatements(DB.ui.company,DB.ui.year,DB.ui.month);
   const years=prevY?[DB.ui.year,DB.ui.year-1]:[DB.ui.year];
   const b=st.b,pb=prevY?prevY.b:null;const R=(label,k,cls)=>({label,cur:b[k],prev:pb?pb[k]:null,cls});
@@ -594,6 +615,7 @@ function viewBalance(){
 }
 function viewPyG(){
   const st=page('Cuenta de resultados');if(!st)return;const v=$('#view');
+  v.append(statusFor(st));
   const prevY=prevYearStatements(DB.ui.company,DB.ui.year,DB.ui.month);
   const years=prevY?[DB.ui.year,DB.ui.year-1]:[DB.ui.year];
   const p=st.p,pp=prevY?prevY.p:null;
@@ -642,12 +664,16 @@ function viewCashflow(){
   },()=>el('div',{class:'note',style:'margin-top:12px'},'Para el estado de flujos de efectivo completo (EFE) por el método indirecto hace falta el balance de dos ejercicios consecutivos. Cárgalos y se detallará aquí.'));
 }
 function viewTesoreria(){
-  page('Tesorería',(st)=>{
-    return el('div',{class:'cards'},
-      el('div',{class:'card'},el('h3',{},'Disponible total'),el('div',{class:'big'},eur(st.b.disponible)),el('div',{class:'sub'},'Caja y bancos (grupo 57)')),
-      el('div',{class:'card'},el('h3',{},'Deuda financiera CP'),el('div',{class:'big'},eur(st.b.deudaFinCP))),
-      el('div',{class:'card'},el('h3',{},'Deuda financiera neta'),el('div',{class:'big'},eur(st.b.deudaFin-st.b.disponible))));
-  },()=>el('div',{class:'note',style:'margin-top:12px'},'La posición por bancos y cuentas se podrá detallar cuando cargues los saldos por entidad. Para la proyección usa “Previsión 13 semanas”.'));
+  const st=page('Tesorería');if(!st)return;const v=$('#view');const b=st.b;
+  const neta=b.deudaFin-b.disponible, fm=b.ac-b.pc;
+  const verdict=b.disponible<0?'Tesorería en descubierto: la operativa se sostiene con crédito a corto.':neta>0?'Posición de deuda neta: hay más deuda financiera que caja.':'Posición de caja neta positiva.';
+  v.append(el('div',{class:'note',style:'border-left:3px solid '+(b.disponible<0?'var(--bad)':'var(--good)')},verdict));
+  v.append(el('div',{class:'grid cards'},
+    el('div',{class:'card'},el('h3',{},'Disponible (caja y bancos)'),el('div',{class:'big',style:'color:'+(b.disponible>=0?'var(--good)':'var(--bad)')},eur0(b.disponible)),el('div',{class:'sub'},'Grupo 57 del PGC')),
+    el('div',{class:'card'},el('h3',{},'Deuda financiera neta'),el('div',{class:'big'},eur0(neta)),el('div',{class:'sub'},'Deuda financiera − disponible')),
+    el('div',{class:'card'},el('h3',{},'Deuda financiera corto'),el('div',{class:'big'},eur0(b.deudaFinCP))),
+    el('div',{class:'card'},el('h3',{},'Fondo de maniobra'),el('div',{class:'big',style:'color:'+(fm>=0?'var(--good)':'var(--bad)')},eur0(fm)),el('div',{class:'sub'},'Colchón del circulante'))));
+  v.append(el('div',{class:'note',style:'margin-top:12px'},'La posición por bancos y cuentas se detallará cuando cargues los saldos por entidad. Para proyectar, usa «Previsión 13 semanas».'));
 }
 
 function viewPrevision(){
