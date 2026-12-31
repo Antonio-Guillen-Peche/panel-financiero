@@ -93,7 +93,7 @@ function fromManual(m){
            deudaFinCP:+m.deudaFinCP||0,deudaFinLP:+m.deudaFinLP||0,reservas:+m.reservas||0,capital:+m.capital||0,hpActivo:0};
   const p={ventas:+m.ventas||0,varExist:0,trabajos:0,aprovis:+m.aprovis||0,otrosIng:+m.otrosIng||0,
            personal:+m.personal||0,otrosGastos:+m.otrosGastos||0,amort:+m.amort||0,ingFin:+m.ingFin||0,
-           gasFin:+m.gasFin||0,impuesto:+m.impuesto||0};
+           gasFin:+m.gasFin||0,otrosFin:+m.otrosFin||0,impuesto:+m.impuesto||0};
   return finalize(b,p);
 }
 
@@ -105,7 +105,7 @@ function finalize(b,p){
   b.pasivoTotalPN=b.pn+b.pasivo;
   b.descuadre=b.activo-b.pasivoTotalPN;
   p.ebit=p.ventas+p.varExist+p.trabajos+p.otrosIng-p.aprovis-p.personal-p.otrosGastos-p.amort;
-  p.resFin=p.ingFin-p.gasFin;
+  p.resFin=p.ingFin-p.gasFin+(p.otrosFin||0);
   p.ebt=p.ebit+p.resFin;
   p.neto=p.ebt-p.impuesto;
   p.ebitda=p.ebit+p.amort;
@@ -668,12 +668,15 @@ function viewDatos(){
     el('button',{class:'btn',style:'margin-top:8px',onclick:()=>{const m={};for(const k in mInputs)m[k]=+mInputs[k].value||0;savePeriod(getMeta(),null,m);}},'Guardar periodo')));
 
   // PDF
-  const pfile=el('input',{type:'file',accept:'.pdf',style:'display:none'});
-  const pdrop=el('div',{class:'drop'},'Sube balance y/o cuenta de resultados en PDF');
+  const pfile=el('input',{type:'file',accept:'.pdf',multiple:'',style:'display:none'});
+  const pdrop=el('div',{class:'drop'},'Sube el balance y la cuenta de resultados en PDF (puedes seleccionar los dos a la vez)');
   pdrop.onclick=()=>pfile.click();
-  pfile.onchange=e=>{if(e.target.files[0])importPdf(e.target.files[0],getMeta(),mInputs);};
-  v.append(el('div',{class:'card',style:'margin-top:12px'},el('h3',{},'4 · Subir cuentas en PDF'),pdrop,pfile,
-    el('div',{class:'muted',style:'font-size:12.5px;margin-top:8px'},'Se extrae el texto y se intentan rellenar las cifras de arriba para que las revises antes de guardar. La extracción es orientativa: comprueba siempre los importes.')));
+  pdrop.ondragover=e=>{e.preventDefault();pdrop.style.borderColor='var(--accent)';};
+  pdrop.ondragleave=()=>pdrop.style.borderColor='var(--line)';
+  pdrop.ondrop=e=>{e.preventDefault();pdrop.style.borderColor='var(--line)';if(e.dataTransfer.files.length)importPdf(e.dataTransfer.files,getMeta(),mInputs);};
+  pfile.onchange=e=>{if(e.target.files.length)importPdf(e.target.files,getMeta(),mInputs);};
+  v.append(el('div',{class:'card',style:'margin-top:12px'},el('h3',{},'4 · Subir cuentas en PDF (modelo PGC)'),pdrop,pfile,
+    el('div',{class:'muted',style:'font-size:12.5px;margin-top:8px'},'Lee el balance y la cuenta de resultados en formato PGC (columna del ejercicio). Extrae los importes y los muestra en una pantalla de revisión para que los confirmes antes de guardar.')));
 
   // Gestión
   if(DB.companies.length){
@@ -729,48 +732,116 @@ function parseTrialBalance(rows){
   }
   return out;
 }
-async function importPdf(fileObj,meta,mInputs){
+// Quita acentos y normaliza para comparar etiquetas
+function deacc(s){return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+// Parsea un número en formato español: 1.234.567,89  ·  (1.234)  ·  -1.234,5
+function parseES(tok){
+  let neg=/^\(.*\)$/.test(tok)||/-/.test(tok); tok=tok.replace(/[()\s]/g,'').replace(/−/g,'-');
+  let t=tok.replace(/[^\d.,-]/g,'');
+  if(t.indexOf(',')>=0){ t=t.replace(/\./g,'').replace(',', '.'); } else if((t.match(/\./g)||[]).length>1){ t=t.replace(/\./g,''); }
+  let v=parseFloat(t.replace(/(?!^)-/g,'')); if(isNaN(v))return null; return neg?-Math.abs(v):v;
+}
+// Extrae líneas del PDF usando la posición (x,y) de cada fragmento
+async function pdfToLines(buf){
+  const pdf=await pdfjsLib.getDocument({data:buf}).promise;
+  const lines=[];
+  for(let i=1;i<=pdf.numPages;i++){
+    const pg=await pdf.getPage(i); const c=await pg.getTextContent();
+    const items=c.items.map(it=>({str:it.str,x:it.transform[4],y:Math.round(it.transform[5])}));
+    const byY={};
+    items.forEach(it=>{ const key=Object.keys(byY).find(k=>Math.abs(k-it.y)<=3); const kk=key!=null?key:it.y; (byY[kk]=byY[kk]||[]).push(it); });
+    Object.keys(byY).sort((a,b)=>b-a).forEach(k=>{
+      const row=byY[k].sort((a,b)=>a.x-b.x);
+      const text=row.map(r=>r.str).join(' ').replace(/\s+/g,' ').trim();
+      if(text)lines.push(text);
+    });
+  }
+  return lines;
+}
+const PDF_FIELDS=[
+  ['ventas',['importe neto de la cifra de negocios','cifra de negocios','ventas','ingresos por ventas']],
+  ['aprovis',['aprovisionamientos','consumo de mercaderias','compras']],
+  ['otrosIng',['otros ingresos de explotacion','otros ingresos']],
+  ['personal',['gastos de personal','sueldos y salarios']],
+  ['otrosGastos',['otros gastos de explotacion','servicios exteriores']],
+  ['amort',['amortizacion del inmovilizado','amortizaciones','dotaciones para amortizacion']],
+  ['ingFin',['ingresos financieros']],
+  ['gasFin',['gastos financieros']],
+  ['impuesto',['impuesto sobre beneficios','impuestos sobre beneficios']],
+  ['anc',['activo no corriente','inmovilizado']],
+  ['existencias',['existencias']],
+  ['realizable',['deudores comerciales y otras cuentas a cobrar','deudores comerciales','deudores']],
+  ['disponible',['efectivo y otros activos liquidos equivalentes','efectivo','tesoreria']],
+  ['clientes',['clientes por ventas y prestaciones','clientes']],
+  ['pn',['total patrimonio neto','patrimonio neto','fondos propios']],
+  ['capital',['capital escriturado','capital social','capital']],
+  ['reservas',['reservas']],
+  ['pnc',['total pasivo no corriente','pasivo no corriente']],
+  ['deudaFinLP',['deudas con entidades de credito a largo','deudas a largo plazo']],
+  ['pc',['total pasivo corriente','pasivo corriente']],
+  ['proveedores',['proveedores']],
+  ['deudaFinCP',['deudas con entidades de credito a corto','deudas a corto plazo']],
+];
+const NUMRE=/\(?-?\d[\d.]*(?:,\d{1,2})?\)?/g;
+// numerador de línea al inicio: "A)", "A.1)", "1.", "12.", "VII.", "a2)"…
+const ENUM=/^\s*(?:[IVXLCDM]{1,4}\.\s*|[A-Za-z]\.\d+\)\s*|[A-Za-z0-9]{1,3}[\).]\s+)/;
+const KEEP_SIGN=new Set(['disponible','otrosFin']);
+// Dado un conjunto de líneas, intenta mapear cada campo a un número (columna del ejercicio actual = primer número)
+function mapLines(lines){
+  const used=new Set(); const res={}; const raw=[];
+  lines.forEach(line=>{
+    const clean=line.replace(ENUM,'');
+    const nums=(clean.match(NUMRE)||[]).map(parseES).filter(v=>v!=null);
+    if(nums.length>=2){ const label=clean.replace(NUMRE,'').replace(/\.{2,}/g,' ').replace(/\s+/g,' ').trim(); raw.push({label,nums,line}); } // fila de datos = etiqueta + ≥2 columnas
+  });
+  const matchStart=(dl,labels)=>labels.some(lab=>dl.startsWith(lab)); // la etiqueta debe EMPEZAR por el concepto
+  PDF_FIELDS.forEach(([key,labels])=>{
+    for(let i=0;i<raw.length;i++){
+      if(used.has(i))continue;
+      if(matchStart(deacc(raw[i].label),labels)){ res[key]=KEEP_SIGN.has(key)?raw[i].nums[0]:Math.abs(raw[i].nums[0]); used.add(i); break; }
+    }
+  });
+  // Resultado financiero extra (con signo): diferencias de cambio + variación valor razonable + deterioro de instrumentos financieros
+  let otrosFin=0;
+  const extra=['diferencias de cambio','variacion de valor razonable en instrumentos','deterioro y rtdo. por enajenaciones de instrumentos','deterioro y resultado por enajenaciones de instrumentos'];
+  raw.forEach(r=>{ if(matchStart(deacc(r.label),extra)) otrosFin+=r.nums[0]; });
+  if(otrosFin!==0)res.otrosFin=otrosFin;
+  return {res,raw};
+}
+async function importPdf(fileList,meta,mInputs){
   try{
-    const buf=await fileObj.arrayBuffer();
-    const pdf=await pdfjsLib.getDocument({data:buf}).promise;
-    let text='';
-    for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i);const c=await pg.getTextContent();text+=' '+c.items.map(x=>x.str).join(' ');}
-    const guesses=extractFromText(text);
-    let filled=0;
-    for(const k in guesses){if(mInputs[k]){mInputs[k].value=Math.round(guesses[k]);filled++;}}
-    alert(filled?('He extraído '+filled+' cifras aproximadas del PDF y las he puesto en el formulario "3 · Introducir cifras a mano". Revísalas y pulsa Guardar.'):'No he podido extraer cifras automáticamente. Puedes introducirlas a mano con el PDF delante.');
-    document.querySelector('.card h3').scrollIntoView({behavior:'smooth'});
+    const files=Array.from(fileList);
+    let lines=[];
+    for(const f of files){ const buf=await f.arrayBuffer(); lines=lines.concat(await pdfToLines(buf)); }
+    const {res,raw}=mapLines(lines);
+    showPdfReview(res,raw,meta,mInputs);
   }catch(err){alert('No he podido leer el PDF: '+err.message);}
 }
-function extractFromText(t){
-  const norm=t.replace(/\s+/g,' ');
-  const g={};
-  const near=(labels)=>{for(const lab of labels){const re=new RegExp(lab.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'[^\\d\\-]{0,40}(-?\\d[\\d.\\s]*,?\\d*)','i');const m=norm.match(re);if(m){const v=parseFloat(m[1].replace(/\./g,'').replace(/\s/g,'').replace(',','.'));if(!isNaN(v))return v;}}return null;};
-  const set=(k,labels)=>{const v=near(labels);if(v!=null)g[k]=v;};
-  set('ventas',['importe neto de la cifra de negocios','cifra de negocios','ventas']);
-  set('aprovis',['aprovisionamientos','compras']);
-  set('personal',['gastos de personal']);
-  set('amort',['amortización del inmovilizado','amortizaciones','amortizacion']);
-  set('gasFin',['gastos financieros']);
-  set('ingFin',['ingresos financieros']);
-  set('otrosGastos',['otros gastos de explotación','servicios exteriores']);
-  set('otrosIng',['otros ingresos de explotación']);
-  set('impuesto',['impuesto sobre beneficios','impuestos sobre beneficios']);
-  set('anc',['activo no corriente','inmovilizado']);
-  set('existencias',['existencias']);
-  set('realizable',['deudores comerciales','deudores']);
-  set('disponible',['efectivo y otros activos líquidos','efectivo','tesorería']);
-  set('pn',['patrimonio neto','fondos propios']);
-  set('pnc',['pasivo no corriente']);
-  set('pc',['pasivo corriente']);
-  set('clientes',['clientes']);
-  set('proveedores',['proveedores']);
-  return g;
+// Pantalla de revisión: muestra lo extraído para confirmar/corregir antes de guardar
+function showPdfReview(res,raw,meta,mInputs){
+  const v=$('#view');v.innerHTML='';
+  v.append(el('h1',{class:'page'},'Revisar PDF'));
+  const nFound=Object.keys(res).length;
+  v.append(el('div',{class:'note'},nFound?('He leído '+nFound+' importes del PDF. Revísalos y corrige los que haga falta antes de guardar. Abajo tienes todas las líneas detectadas por si falta alguna.'):'No he reconocido las etiquetas de este PDF. Usa las líneas detectadas de abajo para rellenar a mano, o mándame el PDF para ajustar el lector a tu formato.'));
+  const labels={ventas:'Ventas / cifra de negocios',aprovis:'Compras / aprovisionamientos',otrosIng:'Otros ingresos',personal:'Gastos de personal',otrosGastos:'Otros gastos explotación',amort:'Amortización',ingFin:'Ingresos financieros',gasFin:'Gastos financieros',otrosFin:'Otros result. financieros (con signo)',impuesto:'Impuesto',anc:'Activo no corriente',existencias:'Existencias',realizable:'Realizable (deudores)',disponible:'Disponible (tesorería, con signo)',clientes:'Clientes',pn:'Patrimonio neto',capital:'Capital',reservas:'Reservas',pnc:'Pasivo no corriente',deudaFinLP:'Deuda financiera LP',pc:'Pasivo corriente',proveedores:'Proveedores',deudaFinCP:'Deuda financiera CP'};
+  const inputs={};
+  const grid=el('div',{class:'grid3'});
+  Object.keys(labels).forEach(k=>{const inp=el('input',{type:'number',step:'1000',value:res[k]!=null?Math.round(res[k]):''});inputs[k]=inp;grid.append(el('div',{class:'field'},el('label',{},labels[k]),inp));});
+  v.append(el('div',{class:'card'},el('h3',{},'Importes leídos (editables)'),grid,
+    el('button',{class:'btn',style:'margin-top:8px',onclick:()=>{const m={};for(const k in inputs)m[k]=+inputs[k].value||0; m.realizable=m.realizable||m.clientes; savePeriod(meta,null,m);}},'Guardar periodo')));
+  const rawBox=el('div',{class:'card',style:'margin-top:12px'},el('h3',{},'Líneas detectadas ('+raw.length+')'));
+  raw.forEach(r=>rawBox.append(el('div',{style:'display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid var(--line);font-size:12.5px'},el('span',{class:'muted'},r.label||'(sin etiqueta)'),el('b',{},r.nums.map(n=>num(n,2)).join(' · ')))));
+  v.append(rawBox);
+  v.append(el('div',{style:'margin-top:10px'},el('button',{class:'btn ghost',onclick:()=>location.hash='datos'},'Volver')));
+  window.scrollTo(0,0);
 }
 function savePeriod(meta,accounts,manual){
   if(!meta.name){alert('Pon un nombre de sociedad.');return;}
   let c=DB.companies.find(x=>x.name.toLowerCase()===meta.name.toLowerCase());
   if(!c){c={id:'c'+Date.now()+Math.floor(Math.random()*999),name:meta.name,periods:[]};DB.companies.push(c);}
+  const old=c.periods.find(p=>p.year==meta.year&&p.month==meta.month);
+  // al cargar sólo balance o sólo PyG, combinar con lo ya cargado de ese periodo (los valores no nulos nuevos mandan)
+  if(manual&&old&&old.manual){const merged={...old.manual};for(const k in manual){if(manual[k]!==0&&manual[k]!=null)merged[k]=manual[k];}manual=merged;}
   c.periods=c.periods.filter(p=>!(p.year==meta.year&&p.month==meta.month));
   c.periods.push({year:meta.year,month:meta.month,accounts:accounts||null,manual:manual||null});
   DB.ui.company=DB.companies.length>1?'__all__':c.id;DB.ui.year=meta.year;DB.ui.month=meta.month;DB.ui.view='dashboard';
