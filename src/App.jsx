@@ -114,6 +114,11 @@ function StatusStrip({st,ratios,d}){
   chips.push({label:'Resultado',val:eur0(st.p.neto),level:st.p.neto>=0?'good':'bad'});
   return <div className="status-strip">{chips.map((c,i)=><div className="st-chip" key={i}><span className={'dot '+c.level}/><div><div className="sl">{c.label}</div><div className="sv">{c.val}</div></div></div>)}</div>;
 }
+function StatusBar({ctx,st}){
+  const prevY=prevYearStatements(ctx.companies,ctx.ui.company,ctx.ui.year,ctx.ui.month);
+  const ratios=computeRatios(st,ctx.ui.month,prevY);
+  return <StatusStrip st={st} ratios={ratios} d={diagnose(st,ratios)}/>;
+}
 function StmtTable({headLabel,years,rows}){
   const two=years[1]!=null;
   return <div className="tbl-wrap"><table className="tbl"><thead><tr><th>{headLabel}</th><th>{years[0]}</th>{two&&<><th>{years[1]}</th><th>Var.</th></>}</tr></thead>
@@ -278,6 +283,7 @@ function FmNof({ctx}){
   const st=useStatements(ctx);
   const body=()=>{const b=st.b;const fm=b.ac-b.pc,nof=b.existencias+b.clientes-b.proveedores;
     return <>
+      <StatusBar ctx={ctx} st={st}/>
       <div className="grid cards">
         <div className="card"><h3>Fondo de maniobra</h3><div className="big" style={{color:fm>=0?'var(--good)':'var(--bad)'}}>{eur0(fm)}</div><div className="sub">Activo corriente − Pasivo corriente</div></div>
         <div className="card"><h3>NOF</h3><div className="big">{eur0(nof)}</div><div className="sub">Existencias + Clientes − Proveedores</div></div>
@@ -294,6 +300,7 @@ function FmNof({ctx}){
 function Cashflow({ctx}){
   const st=useStatements(ctx);
   const body=()=>{const p=st.p;const cfo=p.neto+p.amort;return <>
+    <StatusBar ctx={ctx} st={st}/>
     <div className="grid cards">
       <div className="card"><h3>Cash flow económico</h3><div className="big">{eur0(cfo)}</div><div className="sub">Resultado + Amortizaciones</div></div>
       <div className="card"><h3>EBITDA</h3><div className="big">{eur0(p.ebitda)}</div><div className="sub">Resultado de explotación + Amortización</div></div>
