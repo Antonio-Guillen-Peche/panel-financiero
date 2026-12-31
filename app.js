@@ -522,7 +522,7 @@ function viewDiagnostico(){
       gauge(d.score,d.level),
       el('div',{style:'flex:1;min-width:240px'},
         el('span',{class:'pill '+d.level,style:'font-size:12px'},d.label),
-        el('p',{class:'serif',style:'font-size:17px;line-height:1.4;margin:12px 0 0;max-width:46ch'},narrative(st,d,ratios))))));
+        el('p',{class:'serif',style:'font-size:17px;line-height:1.4;margin:12px 0 0;max-width:46ch'},narrative(st,d,ratios,prevY))))));
   v.append(el('div',{class:'card',style:'margin-top:14px'},el('h3',{},'Puntuación por áreas'),
     hbarsEl(d.pil.map(p=>({label:p.k,value:Math.round(p.s),color:p.s>=70?'var(--good)':p.s>=45?'var(--warn)':'var(--bad)'})),{max:100})));
   const al=el('div',{style:'margin-top:18px'},el('div',{class:'grp-h'},'Alertas · '+d.alerts.length));
@@ -530,63 +530,75 @@ function viewDiagnostico(){
   d.alerts.forEach(a=>al.append(el('div',{class:'alert'},el('span',{class:'dot bad'}),el('div',{},el('b',{},a.name+': '+fmtRatio(a)),el('div',{class:'muted',style:'font-size:12.5px;margin-top:2px'},a.comment)))));
   v.append(al);
 }
-function narrative(st,d,ratios){
-  const parts=[];
-  parts.push(d.score>=70?'La empresa presenta una situación financiera sólida.':d.score>=45?'La situación es aceptable pero con puntos a vigilar.':'La empresa presenta debilidades financieras relevantes.');
-  const liq=ratios.find(r=>r.name==='Liquidez');if(liq)parts.push('Liquidez '+num(liq.value,2)+'x.');
-  parts.push(st.p.neto>=0?'Resultado positivo.':'Resultado negativo en el periodo.');
-  if(!isNaN(d.altman))parts.push('Altman Z (servicios) '+num(d.altman,2)+(d.altman<1.1?': riesgo de insolvencia elevado.':d.altman<2.6?': zona de incertidumbre.':': zona segura.'));
-  return parts.join(' ');
+// Análisis propio: lectura experta construida sobre las cifras (no coletillas enlatadas)
+function varPct(cur,prev){if(prev==null||prev===0||!isFinite(prev))return null;return (cur-prev)/Math.abs(prev)*100;}
+function narrative(st,d,ratios,prevY){
+  const p=st.p,b=st.b;const g=n=>{const r=ratios.find(x=>x.name.startsWith(n));return r?r.value:NaN;};
+  const mE=p.ventas?p.ebit/p.ventas*100:NaN, mN=p.ventas?p.neto/p.ventas*100:NaN;
+  const fm=b.ac-b.pc, nof=b.existencias+b.clientes-b.proveedores;
+  const S=[];
+  if(p.ebit<0) S.push(`El núcleo del problema es operativo: la explotación pierde ${eur0(-p.ebit)} (margen ${num(mE,1)} %), de modo que el negocio no cubre su estructura de costes ni antes de intereses e impuestos.`);
+  else if(p.neto<0) S.push(`La explotación es positiva (EBIT ${eur0(p.ebit)}, margen ${num(mE,1)} %) pero el resultado final es negativo: el deterioro viene de la carga financiera o de partidas extraordinarias, no del negocio en sí.`);
+  else S.push(`El negocio es rentable: ${eur0(p.neto)} de resultado sobre ${eur0(p.ventas)} de ventas (margen neto ${num(mN,1)} %), con un EBIT de ${eur0(p.ebit)}.`);
+  if(prevY){const dv=varPct(p.ventas,prevY.p.ventas);if(dv!=null)S.push(`Frente al ejercicio anterior las ventas ${dv>=0?'crecen':'caen'} un ${num(Math.abs(dv),1)} %${prevY.p.neto>=0&&p.neto<0?' y la empresa pasa de beneficio a pérdida':prevY.p.neto<0&&p.neto>=0?' y la empresa vuelve a beneficio':''}.`);}
+  if(b.disponible<0) S.push(`La tesorería está en descubierto (${eur0(b.disponible)}): la operativa se sostiene con pólizas de crédito, y las necesidades operativas de fondos (${eur0(nof)}) superan al fondo de maniobra (${eur0(fm)}), por lo que el circulante consume más financiación de la que la estructura permanente aporta.`);
+  else if(fm<0) S.push(`El fondo de maniobra es negativo (${eur0(fm)}): parte del inmovilizado se financia con deuda a corto, un desequilibrio que presiona la liquidez.`);
+  else S.push(`El fondo de maniobra es positivo (${eur0(fm)}) frente a unas NOF de ${eur0(nof)}, lo que da holgura en el día a día.`);
+  const pmc=g('Periodo medio de cobro'),pmp=g('Periodo medio de pago');
+  if(isFinite(pmc)&&isFinite(pmp)&&pmc>pmp+5) S.push(`Se cobra a ${num(pmc,0)} días y se paga a ${num(pmp,0)}: la empresa financia a sus clientes durante ${num(pmc-pmp,0)} días, la palanca más directa para liberar caja.`);
+  const end=g('Endeudamiento'),alt=g('Índice Z (Altman) · Servicios');
+  if(end>2.5) S.push(`La estructura está muy apalancada (deuda ${num(end,2)}× los fondos propios)${isFinite(alt)&&alt<1.1?`, y el índice Z de Altman (${num(alt,2)}) la sitúa en zona de alerta de insolvencia`:''}; reforzar los fondos propios estabilizaría el balance.`);
+  S.push(d.score>=70?`En conjunto es una situación sólida, con margen de mejora puntual.`:d.score>=45?`La prioridad es sostener la rentabilidad y vigilar de cerca la caja.`:`La prioridad inmediata es recuperar margen de explotación y ordenar la tesorería; sin eso, el resto de medidas solo compra tiempo.`);
+  return S.join(' ');
 }
 
-function balLine(label,value,opts={}){return el('tr',{class:opts.cls||''},el('td',{},label),el('td',{},eur(value)));}
-function viewBalance(){
-  page('Balance de Situación',(st)=>{
-    const b=st.b;
-    const t=el('table',{class:'tbl'});
-    t.append(el('tr',{},el('th',{},'ACTIVO'),el('th',{},DB.ui.year)));
-    t.append(balLine('Activo no corriente',b.anc,{cls:'total'}));
-    t.append(balLine('Existencias',b.existencias,{cls:'sub'}));
-    t.append(balLine('Realizable (deudores)',b.realizable,{cls:'sub'}));
-    t.append(balLine('Disponible (tesorería)',b.disponible,{cls:'sub'}));
-    t.append(balLine('Activo corriente',b.ac,{cls:'total'}));
-    t.append(balLine('TOTAL ACTIVO',b.activo,{cls:'total'}));
-    return t;
-  },(st)=>{
-    const b=st.b;
-    const t=el('table',{class:'tbl',style:'margin-top:12px'});
-    t.append(el('tr',{},el('th',{},'PATRIMONIO NETO Y PASIVO'),el('th',{},DB.ui.year)));
-    t.append(balLine('Patrimonio neto',b.pn,{cls:'total'}));
-    t.append(balLine('Capital',b.capital,{cls:'sub'}));
-    t.append(balLine('Reservas',b.reservas,{cls:'sub'}));
-    t.append(balLine('Pasivo no corriente',b.pnc,{cls:'total'}));
-    t.append(balLine('Pasivo corriente',b.pc,{cls:'total'}));
-    t.append(balLine('TOTAL PN + PASIVO',b.pasivoTotalPN,{cls:'total'}));
-    if(Math.abs(b.descuadre)>1)t.append(el('tr',{},el('td',{style:'color:var(--bad)'},'Descuadre'),el('td',{style:'color:var(--bad)'},eur(b.descuadre))));
-    return t;
+/* --------- tablas de estados financieros (comparativa + ajuste) --------- */
+function tblWrap(t){return el('div',{class:'tbl-wrap'},t);}
+function stmtTable(headLabel,years,rows){
+  const two=years[1]!=null;
+  const t=el('table',{class:'tbl'});
+  const head=[el('th',{},headLabel),el('th',{},String(years[0]))];
+  if(two)head.push(el('th',{},String(years[1])),el('th',{},'Var.'));
+  t.append(el('tr',{},...head));
+  rows.forEach(r=>{
+    const tds=[el('td',{},r.label),el('td',{class:r.cur<0?'neg':''},eur0(r.cur))];
+    if(two){const vp=varPct(r.cur,r.prev);
+      tds.push(el('td',{class:'muted'+(r.prev<0?' neg':'')},r.prev!=null?eur0(r.prev):'—'));
+      tds.push(el('td',{class:vp==null?'muted':vp>=0?'pos':'neg'},vp==null?'—':(vp>=0?'+':'')+num(vp,1)+' %'));}
+    t.append(el('tr',{class:r.cls||''},...tds));
   });
+  return tblWrap(t);
+}
+function viewBalance(){
+  const st=page('Balance de situación');if(!st)return;const v=$('#view');
+  const prevY=prevYearStatements(DB.ui.company,DB.ui.year,DB.ui.month);
+  const years=prevY?[DB.ui.year,DB.ui.year-1]:[DB.ui.year];
+  const b=st.b,pb=prevY?prevY.b:null;const R=(label,k,cls)=>({label,cur:b[k],prev:pb?pb[k]:null,cls});
+  v.append(stmtTable('Activo',years,[R('Activo no corriente','anc','total'),R('Existencias','existencias','sub'),R('Realizable (deudores)','realizable','sub'),R('Disponible (tesorería)','disponible','sub'),R('Activo corriente','ac','total'),R('TOTAL ACTIVO','activo','total')]));
+  v.append(el('div',{style:'height:14px'}));
+  v.append(stmtTable('Patrimonio neto y pasivo',years,[R('Patrimonio neto','pn','total'),R('Capital','capital','sub'),R('Reservas','reservas','sub'),R('Pasivo no corriente','pnc','total'),R('Pasivo corriente','pc','total'),R('TOTAL PN + PASIVO','pasivoTotalPN','total')]));
+  if(Math.abs(b.descuadre)>1)v.append(el('div',{class:'note',style:'margin-top:12px;border-color:var(--bad)'},'Descuadre de '+eur0(b.descuadre)+' entre activo y pasivo: revisa la carga de datos.'));
 }
 function viewPyG(){
-  page('Cuenta de Resultados',(st)=>{
-    const p=st.p;const t=el('table',{class:'tbl'});
-    t.append(el('tr',{},el('th',{},'CONCEPTO'),el('th',{},'Acumulado')));
-    const row=(l,v,cls)=>t.append(el('tr',{class:cls||''},el('td',{},l),el('td',{class:v<0?'neg':''},eur(v))));
-    row('Importe neto cifra de negocios (Ventas)',p.ventas);
-    row('Aprovisionamientos (Compras)',-p.aprovis);
-    row('Otros ingresos de explotación',p.otrosIng);
-    row('Gastos de personal',-p.personal);
-    row('Otros gastos de explotación',-p.otrosGastos);
-    row('Amortización del inmovilizado',-p.amort);
-    row('RESULTADO DE EXPLOTACIÓN (EBIT)',p.ebit,'total');
-    row('Ingresos financieros',p.ingFin);
-    row('Gastos financieros',-p.gasFin);
-    row('RESULTADO FINANCIERO',p.resFin,'total');
-    row('RESULTADO ANTES DE IMPUESTOS',p.ebt,'total');
-    row('Impuesto sobre beneficios',-p.impuesto);
-    row('RESULTADO DEL EJERCICIO',p.neto,'total');
-    row('EBITDA',p.ebitda,'total');
-    return t;
-  });
+  const st=page('Cuenta de resultados');if(!st)return;const v=$('#view');
+  const prevY=prevYearStatements(DB.ui.company,DB.ui.year,DB.ui.month);
+  const years=prevY?[DB.ui.year,DB.ui.year-1]:[DB.ui.year];
+  const p=st.p,pp=prevY?prevY.p:null;
+  const R=(label,f,cls)=>({label,cur:f(p),prev:pp?f(pp):null,cls});
+  v.append(stmtTable('Concepto',years,[
+    R('Importe neto de la cifra de negocios',x=>x.ventas,'total'),
+    R('Aprovisionamientos',x=>-x.aprovis,'sub'),
+    R('Otros ingresos de explotación',x=>x.otrosIng,'sub'),
+    R('Gastos de personal',x=>-x.personal,'sub'),
+    R('Otros gastos de explotación',x=>-x.otrosGastos,'sub'),
+    R('Amortización del inmovilizado',x=>-x.amort,'sub'),
+    R('Resultado de explotación (EBIT)',x=>x.ebit,'total'),
+    R('Resultado financiero',x=>x.resFin,'sub'),
+    R('Resultado antes de impuestos',x=>x.ebt,'total'),
+    R('Impuesto sobre beneficios',x=>-x.impuesto,'sub'),
+    R('Resultado del ejercicio',x=>x.neto,'total'),
+    R('EBITDA',x=>x.ebitda,'total'),
+  ]));
 }
 function viewFmNof(){
   page('Masas y FM · NOF',(st)=>{
@@ -603,7 +615,7 @@ function viewFmNof(){
     const row=(l,v)=>t.append(el('tr',{},el('td',{},l),el('td',{},eur(v)),el('td',{},pct(safe(v,b.activo)*100,1))));
     row('Activo no corriente',b.anc);row('Existencias',b.existencias);row('Realizable',b.realizable);row('Disponible',b.disponible);
     row('Patrimonio neto',b.pn);row('Pasivo no corriente',b.pnc);row('Pasivo corriente',b.pc);
-    return t;
+    return tblWrap(t);
   });
 }
 function viewCashflow(){
@@ -651,7 +663,7 @@ function viewPrevision(){
     const mk=(field)=>el('input',{type:'number',value:w[field],style:'width:92px;text-align:right;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 6px;color:var(--ink)',onchange:e=>{w[field]=+e.target.value||0;save();route();}});
     t.append(el('tr',{},el('td',{},'S'+w.w),el('td',{},mk('cobros')),el('td',{},mk('pagosProv')),el('td',{},mk('nominas')),el('td',{},mk('otros')),el('td',{},mk('impuestos')),el('td',{class:res.rows[i].saldo<0?'neg':''},eur0(res.rows[i].saldo))));
   });
-  v.append(t);
+  v.append(tblWrap(t));
   v.append(el('div',{style:'margin-top:10px'},el('button',{class:'btn ghost sm',onclick:()=>{DB.forecasts[key]=forecastDefaults(st,DB.ui.month);save();route();}},'Restablecer valores')));
 }
 
@@ -914,7 +926,7 @@ function tbl(head,rows){ // rows: [[label,...vals,cls]] where last string starti
   if(head)t.append(el('tr',{},...head.map((h,i)=>el('th',{},h))));
   rows.forEach(r=>{let cls='';if(typeof r[r.length-1]==='string'&&r[r.length-1][0]==='@'){cls=r.pop().slice(1);}
     t.append(el('tr',{class:cls},...r.map((c,i)=>el('td',{class:(typeof c==='string'&&c.indexOf('-')===0?'neg':'')},c))));});
-  return t;
+  return tblWrap(t);
 }
 function viewInforme(){
   const v=$('#view');v.innerHTML='';
@@ -943,7 +955,7 @@ function viewInforme(){
   rep.append(sec('1','Resumen ejecutivo',
     el('div',{class:'hero'},gauge(d.score,d.level),
       el('div',{style:'flex:1;min-width:240px'},el('span',{class:'pill '+d.level,style:'font-size:12px'},d.label),
-        el('p',{class:'serif',style:'font-size:16px;line-height:1.4;margin:10px 0 0;max-width:48ch'},narrative(st,d,ratios)))),
+        el('p',{class:'serif',style:'font-size:16px;line-height:1.4;margin:10px 0 0;max-width:48ch'},narrative(st,d,ratios,prevY)))),
     el('div',{class:'grid kpis',style:'margin-top:16px'},miniKpi('Ventas',p.ventas),miniKpi('EBITDA',p.ebitda,true),miniKpi('Resultado',p.neto,true),miniKpi('Tesorería',b.disponible,true))));
   // 2 balance
   rep.append(sec('2','Situación patrimonial',
@@ -1012,10 +1024,12 @@ function loadExample(){
     {c:'760',n:'Ingresos financieros',s:-500},
     {c:'630',n:'Impuesto sobre beneficios',s:2375},
   ];
-  // también un mes anterior (marzo) con menos ventas, para que haya comparativa
-  const prev=accounts.map(a=>({...a, s: /^[67]/.test(a.c)? +(a.s*0.72).toFixed(2): a.s}));
+  // mes anterior (marzo) y ejercicio anterior (2023) para tener comparativas
+  const prevMes=accounts.map(a=>({...a, s: /^[67]/.test(a.c)? +(a.s*0.72).toFixed(2): a.s}));
+  const prevAno=accounts.map(a=>({...a, s:+(a.s*(/^[67]/.test(a.c)?1.12:0.94)).toFixed(2)}));
   DB.companies=[{id:'ejemplo',name:'Empresa Ejemplo S.L. (demo)',periods:[
-    {year:2024,month:3,accounts:prev,manual:null},
+    {year:2023,month:12,accounts:prevAno,manual:null},
+    {year:2024,month:3,accounts:prevMes,manual:null},
     {year:2024,month:12,accounts:accounts,manual:null},
   ]}];
   DB.ui.company='ejemplo';DB.ui.year=2024;DB.ui.month=12;DB.ui.view='dashboard';

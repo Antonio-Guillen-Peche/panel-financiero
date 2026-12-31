@@ -113,7 +113,9 @@ h1.page{font-family:'Fraunces',serif;font-size:27px;font-weight:700;letter-spaci
 .pos{color:var(--good)} .neg{color:var(--bad)}
 
 /* ===================== Tablas ===================== */
-.tbl{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;font-size:13.5px;box-shadow:var(--shadow)}
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:var(--r);max-width:100%}
+.tbl-wrap::-webkit-scrollbar{height:7px}.tbl-wrap::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
+.tbl{width:100%;min-width:460px;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;font-size:13.5px;box-shadow:var(--shadow)}
 .tbl th{background:var(--panel-2);text-align:right;padding:11px 14px;font-weight:700;color:var(--muted);font-size:11px;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
 .tbl th:first-child,.tbl td:first-child{text-align:left}
 .tbl td{padding:10px 14px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
