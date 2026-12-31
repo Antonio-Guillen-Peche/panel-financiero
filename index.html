@@ -127,6 +127,22 @@ svg .axis{stroke:var(--line)} svg text{fill:var(--muted);font-size:10px}
   h1.page{font-size:22px}
 }
 .hidden{display:none!important}
+
+/* ---- Informe imprimible ---- */
+#report{display:none}
+@media print{
+  .side,.topbar,.scrim,.controls,.menu-btn{display:none!important}
+  .main,.app{display:block;height:auto}
+  .wrap{display:none!important}
+  #report{display:block;padding:0;color:#000}
+  #report .r-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #0f766e;padding-bottom:8px;margin-bottom:14px}
+  #report h2{font-size:18px;margin:18px 0 8px;color:#0f766e}
+  #report table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:8px}
+  #report th,#report td{border:1px solid #ccc;padding:4px 6px;text-align:right}
+  #report th:first-child,#report td:first-child{text-align:left}
+  #report .foot{margin-top:24px;border-top:1px solid #ccc;padding-top:8px;font-size:10px;color:#555}
+  @page{margin:16mm}
+}
 </style>
 </head>
 <body>
@@ -151,6 +167,7 @@ svg .axis{stroke:var(--line)} svg text{fill:var(--muted);font-size:10px}
       </div>
     </div>
     <div class="wrap" id="view"></div>
+    <div id="report"></div>
   </main>
 </div>
 

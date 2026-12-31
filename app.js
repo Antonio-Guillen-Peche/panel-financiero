@@ -781,7 +781,48 @@ function savePeriod(meta,accounts,manual){
 function viewDocumentos(){
   const v=$('#view');v.innerHTML='';
   v.append(el('h1',{class:'page'},'Documentos'));
-  v.append(el('div',{class:'note'},'Aquí irán los informes exportados (balance, ratios, diagnóstico, valoración) en PDF. En la próxima versión se añade la exportación.'));
+  if(!DB.companies.length){v.append(emptyState());return;}
+  v.append(periodControls());
+  v.append(el('div',{class:'note'},'Genera un informe completo (balance, cuenta de resultados, ratios, diagnóstico y valoración) del periodo seleccionado. Se abre el diálogo de impresión: elige “Guardar como PDF”.'));
+  v.append(el('div',{class:'controls'},
+    el('button',{class:'btn',onclick:()=>buildReport()},'📄 Generar informe (PDF)'),
+    el('button',{class:'btn ghost',onclick:()=>exportRatiosExcel()},'⬇ Ratios a Excel')));
+}
+function buildReport(){
+  const st=statementsFor(DB.ui.company,DB.ui.year,DB.ui.month); if(!st){alert('Selecciona un periodo con datos.');return;}
+  const prevY=prevYearStatements(DB.ui.company,DB.ui.year,DB.ui.month);
+  const ratios=computeRatios(st,DB.ui.month,prevY); const d=diagnose(st,ratios);
+  const compName=DB.ui.company==='__all__'?'Grupo (todas las sociedades)':(DB.companies.find(c=>c.id===DB.ui.company)||{}).name||'';
+  const b=st.b,p=st.p;
+  const row=(l,val)=>`<tr><td>${l}</td><td>${eur(val)}</td></tr>`;
+  const rrow=r=>`<tr><td>${r.name}</td><td>${fmtRatio(r)}</td></tr>`;
+  const val=valuation(st,DB.ui.month,DB.valParams||{wacc:10,g:3,gt:2,tax:25,n:5,capex:Math.round(annual(p.amort,DB.ui.month)),dnof:0,mEbitda:6,mVentas:1,mPer:10});
+  const html=`
+    <div class="r-head"><div><div style="font-size:20px;font-weight:800">Informe financiero</div>
+      <div>${compName} · ${MESES[DB.ui.month-1]} ${DB.ui.year}</div></div>
+      <div style="text-align:right;font-size:11px">Panel Financiero<br>${new Date().toLocaleDateString('es-ES')}</div></div>
+    <h2>Diagnóstico</h2>
+    <p style="font-size:12px"><b>Puntuación: ${d.score}/100 — ${d.label}.</b> ${narrative(st,d,ratios)}</p>
+    <h2>Balance de Situación</h2>
+    <table><tr><th>Activo</th><th>Importe</th></tr>${row('Activo no corriente',b.anc)}${row('Existencias',b.existencias)}${row('Realizable',b.realizable)}${row('Disponible',b.disponible)}${row('TOTAL ACTIVO',b.activo)}</table>
+    <table><tr><th>Patrimonio neto y pasivo</th><th>Importe</th></tr>${row('Patrimonio neto',b.pn)}${row('Pasivo no corriente',b.pnc)}${row('Pasivo corriente',b.pc)}${row('TOTAL PN + PASIVO',b.pasivoTotalPN)}</table>
+    <h2>Cuenta de Resultados</h2>
+    <table><tr><th>Concepto</th><th>Importe</th></tr>${row('Ventas',p.ventas)}${row('Compras',-p.aprovis)}${row('Gastos de personal',-p.personal)}${row('Otros gastos explotación',-p.otrosGastos)}${row('Amortización',-p.amort)}${row('RESULTADO EXPLOTACIÓN (EBIT)',p.ebit)}${row('Resultado financiero',p.resFin)}${row('RESULTADO EJERCICIO',p.neto)}${row('EBITDA',p.ebitda)}</table>
+    <h2>Ratios</h2>
+    <table><tr><th>Ratio</th><th>Valor</th></tr>${ratios.map(rrow).join('')}</table>
+    <h2>Valoración (valor del accionista)</h2>
+    <table><tr><th>Método</th><th>Valor</th></tr>${val.methods.map(([l,x])=>`<tr><td>${l}</td><td>${eur0(x)}</td></tr>`).join('')}<tr><td>Rango</td><td>${eur0(val.min)} — ${eur0(val.max)}</td></tr></table>
+    <div class="foot">Elaborado con Panel Financiero · Antonio Guillén Peche. Las cifras proceden de los datos cargados por el usuario; los ratios y valoraciones son orientativos y no constituyen asesoramiento.</div>`;
+  const r=$('#report');r.innerHTML=html;
+  setTimeout(()=>{window.print();},60);
+}
+function exportRatiosExcel(){
+  const st=statementsFor(DB.ui.company,DB.ui.year,DB.ui.month); if(!st){alert('Selecciona un periodo con datos.');return;}
+  const prevY=prevYearStatements(DB.ui.company,DB.ui.year,DB.ui.month);
+  const ratios=computeRatios(st,DB.ui.month,prevY);
+  const data=[['Ratio','Grupo','Valor','Unidad','Comentario'],...ratios.map(r=>[r.name,r.group,r.value,r.fmt,r.comment||''])];
+  const ws=XLSX.utils.aoa_to_sheet(data); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Ratios');
+  XLSX.writeFile(wb,'ratios-'+DB.ui.year+'-'+String(DB.ui.month).padStart(2,'0')+'.xlsx');
 }
 
 /* ------------------------------ EJEMPLO --------------------------------- */
